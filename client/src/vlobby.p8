@@ -6,10 +6,17 @@
 ; lost).  The log on the right, and under them the
 ; line to type in: chat, or a command.
 ;
+;   The list is a menu.  Return on a game opens its page: what it is, in
+;   the log, and play (a quick match), rooms (the open ones, to join one),
+;   new room, scores, back.  In a room: start the game (load the file of
+;   the game's name and hand the place over to it; the game comes back
+;   here), leave the room.  A joystick does the same: up and down, fire
+;   or right to choose, left for back (port 2 on the C64, the first
+;   controller on the X16).
+;
 ;   tab     the next of list, log and line
-;   f5      in a room: load the game (the file of the game's name) and
-;           hand the place over to it; the game comes back here
-;   f7      leave the room
+;   left    a step back in the menus (stop too)
+;   f5, f7  in a room: start the game, leave the room
 ;   stop    on the list or the log, twice: leave vapor
 ;   f1      connect now (it tries by itself, after 2 seconds and then
 ;           after twice as long each time, up to a minute)
@@ -32,6 +39,7 @@
 %import uilib
 %import vapor_lobby
 %import client_config
+%import client_platform
 %import client_agent
 
 main {
@@ -42,13 +50,35 @@ main {
 
     uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
 
-    ; the list: the games, or the members of the room
+    ; The list is a menu, and what it shows is the view: the games; a
+    ; game's page (what to do with it); a game's open rooms; the room the
+    ; player is in (what to do there, and its members).
+    const ubyte VIEW_GAMES = 0
+    const ubyte VIEW_GAME = 1
+    const ubyte VIEW_ROOMS = 2
+    const ubyte VIEW_ROOM = 3
+    ubyte view
+    const ubyte TITLE = 25          ; a game's title, with its 0
+    const ubyte ROOMS = 6           ; the most rooms it lists
     ubyte[GAMES * vapor.NAME] game_names
+    ubyte[GAMES * TITLE] game_titles
+    ubyte[GAMES] game_least
+    ubyte[GAMES] game_most
+    uword[GAMES] game_online
     ubyte game_count
+    ubyte game_at                   ; the game whose page or rooms are shown
+    uword[ROOMS] room_ids
+    ubyte[ROOMS * WIDE] room_lines
+    ubyte room_count
     ubyte[vapor.MEMBERS * WIDE] member_lines
-    uword[8] @nosplit items
+    uword[vapor.MEMBERS + 4] @nosplit items
     uilib.ListBox list = [&&items, 1, "Games", 0, 0, 0, 0, 0, 0, false]
     bool in_room
+
+    ; the joystick, which moves in the list as the cursor keys do
+    ubyte joy_last
+    uword joy_since
+    ubyte joy_wait
 
     const uword LOG_SIZE = 1024
     uilib.TextBuffer log = [memory("log", LOG_SIZE, 1), LOG_SIZE, 0, 0]
@@ -148,9 +178,9 @@ main {
         line_field.width = w - 3
         line_field.color = style.color
         uilib.fill(0, h - 2, w, uilib.SPACE, style.color, false)
-        uilib.draw_text(0, h - 2, "tab: next  return: join, say", w, style.color, false)
+        uilib.draw_text(0, h - 2, "return: choose  left: back  tab: next", w, style.color, false)
         uilib.fill(0, h - 1, w, uilib.SPACE, style.color, false)
-        uilib.draw_text(0, h - 1, "f1: connect  f5: play  f7: leave", w, style.color, false)
+        uilib.draw_text(0, h - 1, "f1: connect  stop, twice: leave vapor", w, style.color, false)
         void uilib.list_open(&&list, &&style, false)
         void uilib.textview_open(&&log_view, &&style, true, false)
         focus_draw(true)
@@ -167,6 +197,7 @@ main {
             online = true
             wait = 2
             in_room = false
+            view = VIEW_GAMES
             game_count = 0
             vapor_lobby.games(0, GAMES)
             if vapor.state >= vapor.ROOM
@@ -181,6 +212,8 @@ main {
         ; -- no connection: when to try again
         online = false
         in_room = false
+        view = VIEW_GAMES
+        game_count = 0
         items[0] = "(not connected)"
         list.title = "Vapor"
         list.count = 1
@@ -268,11 +301,18 @@ main {
     sub loop() {
         while running {
             ubyte key = uilib.pollkey()
+            if key == 0 and focus == FOCUS_LIST
+                key = joy_key()
             if key == 0 {
                 if online
                     network()
                 else if waiting and cbm.RDTIM16() - since >= (waited as uword) * 60
                     connect()
+                continue
+            }
+            if key == uilib.KEY_LEFT and focus == FOCUS_LIST {
+                ; before the list has it: a step back in the menus
+                back()
                 continue
             }
             ubyte step = uilib.STEP_UNUSED
@@ -294,6 +334,8 @@ main {
                 uilib.STEP_CANCEL -> {
                     if focus == FOCUS_LINE
                         focus_draw(true)
+                    else if focus == FOCUS_LIST and (view == VIEW_GAME or view == VIEW_ROOMS)
+                        back()
                     else if leaving and cbm.RDTIM16() - asked < 240
                         running = false
                     else {
@@ -352,16 +394,87 @@ main {
     ; ------------------------------------------------------------------
     ; what the player does
 
+    sub joy_key() -> ubyte {
+        ; -- the joystick as a key: up and down, left for back, right or
+        ;    fire to choose.  A direction that is held comes again, after a
+        ;    moment and then faster; fire does not.
+        ubyte now = client_platform.joystick()
+        if now == 0 {
+            joy_last = 0
+            return 0
+        }
+        uword clock = cbm.RDTIM16()
+        if now == joy_last {
+            if now & 16 != 0 or clock - joy_since < joy_wait
+                return 0
+            joy_wait = 8
+        } else {
+            joy_last = now
+            joy_wait = 24
+        }
+        joy_since = clock
+        if now & 16 != 0
+            return uilib.KEY_ENTER
+        if now & 1 != 0
+            return uilib.KEY_UP
+        if now & 2 != 0
+            return uilib.KEY_DOWN
+        if now & 4 != 0
+            return uilib.KEY_LEFT
+        return uilib.KEY_ENTER
+    }
+
     sub chosen() {
         ; -- Return on the list
         if not online {
             say("not connected (f1)")
             return
         }
-        if in_room or game_count == 0
-            return
-        say2("a room of ", items[list.selected])
-        vapor_lobby.quick(items[list.selected])
+        ^^ubyte name = &game_names + (game_at as uword) * vapor.NAME
+        when view {
+            VIEW_GAMES -> {
+                if game_count != 0
+                    show_game(list.selected)
+            }
+            VIEW_GAME -> {
+                when list.selected {
+                    0 -> {
+                        say2("a room of ", name)
+                        vapor_lobby.quick(name)
+                    }
+                    1 -> {
+                        room_count = 0
+                        vapor_lobby.rooms(0, ROOMS, name)
+                    }
+                    2 -> vapor_lobby.create(2, 0, name, "")
+                    3 -> {
+                        say3("the best at ", name, ":")
+                        vapor_lobby.scores(0, 8, false, name)
+                    }
+                    else -> show_games()
+                }
+            }
+            VIEW_ROOMS -> {
+                if list.selected < room_count
+                    vapor_lobby.join(room_ids[list.selected], "")
+                else
+                    show_game(game_at)
+            }
+            VIEW_ROOM -> {
+                when list.selected {
+                    0 -> play()
+                    1 -> vapor.leave()
+                }
+            }
+        }
+    }
+
+    sub back() {
+        ; -- a step back in the menus: left, or stop
+        when view {
+            VIEW_GAME -> show_games()
+            VIEW_ROOMS -> show_game(game_at)
+        }
     }
 
     sub typed() {
@@ -424,7 +537,40 @@ main {
                 vapor_lobby.T_GAME -> {
                     if game_count < GAMES and vapor_lobby.game() {
                         copy(&game_names + (game_count as uword) * vapor.NAME, vapor_lobby.name, vapor.NAME - 1)
+                        copy(&game_titles + (game_count as uword) * TITLE, vapor_lobby.title, TITLE - 1)
+                        game_least[game_count] = vapor_lobby.least
+                        game_most[game_count] = vapor_lobby.most
+                        game_online[game_count] = vapor_lobby.online
                         game_count++
+                    }
+                }
+                vapor_lobby.T_ABOUT -> {
+                    if vapor_lobby.about_line()
+                        say(vapor_lobby.text)
+                }
+                vapor_lobby.T_ROOM -> {
+                    if room_count < ROOMS and vapor_lobby.room() {
+                        ; "the room's name 1/2"
+                        room_ids[room_count] = vapor_lobby.id
+                        begin(vapor_lobby.title)
+                        add(" ")
+                        number(vapor_lobby.members)
+                        add("/")
+                        number(vapor_lobby.most)
+                        message[min(length, WIDE - 1)] = 0
+                        copy(&room_lines + (room_count as uword) * WIDE, &message, WIDE - 1)
+                        room_count++
+                    }
+                }
+                vapor_lobby.T_SCORE -> {
+                    if vapor_lobby.score() {
+                        begin(" ")
+                        number(vapor_lobby.rank)
+                        add(". ")
+                        add(vapor_lobby.name)
+                        add("  ")
+                        number(lsw(vapor_lobby.points))
+                        end()
                     }
                 }
                 vapor.T_ANSWER -> answered()
@@ -480,6 +626,18 @@ main {
                 show_games()
             return
         }
+        if vapor.answer_to == vapor_lobby.T_ROOM and vapor.status == vapor.OK {
+            if view == VIEW_GAME
+                show_rooms()
+            return
+        }
+        if vapor.answer_to == vapor_lobby.T_SCORE {
+            if vapor.status != vapor.OK or vapor.value == 0
+                say(" nobody yet")
+            return
+        }
+        if vapor.answer_to == vapor_lobby.T_ABOUT
+            return
         if vapor.status != vapor.OK {
             if vapor.answer_to == vapor_lobby.T_PAIR
                 say("this device is claimed already")
@@ -489,6 +647,7 @@ main {
         }
         if vapor.answer_to == vapor.T_LEAVE {
             in_room = false
+            view = VIEW_GAMES
             say("back in the lobby")
             show_games()
         }
@@ -496,6 +655,7 @@ main {
 
     sub enter_room() {
         in_room = true
+        view = VIEW_ROOM
         begin("room ")
         number(vapor.room)
         add(" of ")
@@ -512,21 +672,69 @@ main {
             for i in 0 to game_count - 1
                 items[i] = &game_names + (i as uword) * vapor.NAME
         }
-        list.title = "Games"
-        list.count = max(game_count, 1)
+        view = VIEW_GAMES
+        open_list("Games", max(game_count, 1))
+    }
+
+    sub open_list(^^ubyte title, ubyte count) {
+        list.title = title
+        list.count = count
         list.selected = 0
         list.top = 0
         void uilib.list_open(&&list, &&style, false)
         uilib.list_draw(&&list, &&style, focus == FOCUS_LIST)
     }
 
+    sub show_game(ubyte which) {
+        ; -- a game's page: what it is, in the log, and what to do with it
+        bool again = view == VIEW_ROOMS
+        game_at = which
+        view = VIEW_GAME
+        ^^ubyte title = &game_titles + (which as uword) * TITLE
+        items[0] = "play"
+        items[1] = "rooms"
+        items[2] = "new room"
+        items[3] = "scores"
+        items[4] = "back"
+        open_list(title, 5)
+        if again
+            return
+        begin(title)
+        add(": ")
+        number(game_least[which])
+        if game_most[which] != game_least[which] {
+            add(" to ")
+            number(game_most[which])
+        }
+        add(" players, ")
+        number(game_online[which])
+        add(" here now")
+        end()
+        vapor_lobby.about(min(log_view.width - 2, 78), &game_names + (which as uword) * vapor.NAME)
+    }
+
+    sub show_rooms() {
+        ; -- the game's open rooms, to join one
+        ubyte i
+        view = VIEW_ROOMS
+        if room_count != 0 {
+            for i in 0 to room_count - 1
+                items[i] = &room_lines + (i as uword) * WIDE
+        } else
+            say("no open room: play makes one")
+        items[room_count] = "back"
+        open_list("Rooms", room_count + 1)
+    }
+
     sub show_members(bool opened) {
         ; -- the room's members as the list: "name state"
-        ubyte count = 0
+        ubyte count = 2
         ubyte i
+        items[0] = "start the game"
+        items[1] = "leave the room"
         for i in 0 to vapor.MEMBERS - 1 {
             if vapor.who_state[i] != vapor.M_EMPTY {
-                ^^ubyte text = &member_lines + (count as uword) * WIDE
+                ^^ubyte text = &member_lines + ((count - 2) as uword) * WIDE
                 copy(text, vapor.member_name(i), vapor.NAME - 1)
                 ubyte at = 0
                 while text[at] != 0
@@ -544,17 +752,8 @@ main {
                 count++
             }
         }
-        if count == 0 {
-            items[0] = "(nobody yet)"
-            count = 1
-        }
         if opened {
-            list.title = "Room"
-            list.count = count
-            list.selected = 0
-            list.top = 0
-            void uilib.list_open(&&list, &&style, false)
-            uilib.list_draw(&&list, &&style, focus == FOCUS_LIST)
+            open_list("Room", count)
         } else {
             uilib.list_set_items(&&list, &&style, &&items[0], count, focus == FOCUS_LIST)
         }

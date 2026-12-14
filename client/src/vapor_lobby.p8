@@ -41,6 +41,7 @@ vapor_lobby {
     const ubyte T_PAIR   = $50      ; P
     const ubyte T_ROOM   = $52      ; R
     const ubyte T_SCORE  = $54      ; T
+    const ubyte T_ABOUT  = $55      ; U
 
     ; flags of a room
     const ubyte PRIVATE   = 1
@@ -146,6 +147,23 @@ vapor_lobby {
         vapor.put(around as ubyte)
         vapor.puts(ofgame)
         void vapor.end()
+    }
+
+    sub about(ubyte width, str ofgame) {
+        ; -- what a game is: T_ABOUT records, a line of text each, no
+        ;    longer than width, then the answer with their number
+        vapor.begin(T_ABOUT)
+        vapor.put(width)
+        vapor.puts(ofgame)
+        void vapor.end()
+    }
+
+    sub about_line() -> bool {
+        ; -- of a T_ABOUT record: text
+        if vapor.size < 1
+            return false
+        text = vapor.data
+        return true
     }
 
     sub score() -> bool {

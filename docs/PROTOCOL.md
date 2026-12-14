@@ -168,6 +168,7 @@ again; the third failure closes the connection (`E`).
 | `J` join | room id (2), code (str) | Join a room: by its id (code empty), or a private one by its code (id 0) |
 | `Q` quick | game (str) | Join any open room of the game that has a place, or make one (which starts by itself) |
 | `T` table | first (2), count (1), which (1), game (str) | Scores of a game: `which` 0 from the top, 1 around this player.  A `T` for each, then `A` with the total |
+| `U` about | width (1), game (str) | What a game is: its text in lines of at most `width` characters (16 to 120), a `U` for each, at most 12, then `A` with their number.  In a room too |
 | `F` file | offset (4), game (str) | Download the game's file from that offset (0, or where a broken download stopped): an `F`, then `B` records, then `A` |
 
 `C`, `J` and `Q` are answered with `J` and a `W` for each member, then
@@ -211,6 +212,7 @@ again; the third failure closes the connection (`E`).
 | `O` outcome | status (1), n (1), then n times: slot (1), place (1), score (4) | The game is over.  Status 0: everyone agreed; 1: they did not |
 | `T` score | rank (2), score (4), name (str) | One line of a score table |
 | `M` message | channel (1), name (str), text (str) | Chat.  Channel 3: a notice of the server's (name empty) |
+| `U` about | text (str) | One line of a game's text |
 | `F` file | size (4), crc (2), file (str) | The file that follows, whole: its size, CRC-16/XMODEM and the name to save it under |
 | `B` block | bytes of the file | Until `size` minus the offset have come |
 | `A` answer | type (1), status (1), value (2) | The end of the answer to a request of that type.  Value: a list's total, else 0 |

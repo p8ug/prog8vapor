@@ -28,13 +28,29 @@ for it, which takes seconds).
 
 `src/vlobby.p8` is the program, on `vapor_lobby` and
 [uilib](https://github.com/p8ug/prog8uilib)'s widgets that stay on the
-screen: the games on the left (Return on one: a quick match, and the list
-becomes the room's members), a log on the right, and a line for chat and
-commands (`/name x`).  On a screen of 40 columns the list is above, six
-lines of it, and the log below with the whole width.  F5 in a room loads the game (the file of the
-game's name) and hands the place over to it; when the game ends, its
-restart record loads `vapor` again, which logs in with the ticket the
-game left.  F7 leaves the room.
+screen: a list, a log, and a line for chat and commands (`/name x`).  On a
+screen of 40 columns the list is above, six lines of it, and the log below
+with the whole width; on a wider one they are side by side.
+
+The list is a menu, and everything but typing can be done with it:
+
+- **The games** this machine and its network interface have a build of.
+  Return on one opens its page.
+- **A game's page**: what the game is, in the log (its title, the numbers
+  of players, how many are there now, and the text the game was registered
+  with), and what to do: *play* (a quick match: any open room, or a new
+  one), *rooms* (the open ones, to join one), *new room*, *scores*, *back*.
+- **A room**: *start the game*, *leave the room*, and its members with
+  their states.  Starting loads the game (the file of the game's name)
+  and hands the place over to it; when the game ends, its restart record
+  loads `vapor` again, which logs in with the ticket the game left and is
+  in the room again.
+
+Cursor up and down move, Return chooses, cursor left (or STOP) is a step
+back.  A joystick does the same: up and down, fire or right to choose,
+left for back.  It is the one in port 2 on the C64 and the first
+controller on the X16 (not the keyboard's).  Tab goes on to the log and
+the line; F5 and F7 in a room start the game and leave.
 
 It stays running whatever the connection does.  Without one it tries
 again by itself, after 2 seconds and then after twice as long each time
@@ -52,9 +68,9 @@ that player.  `/pair` shows a pairing code for the server's web page
 (port 8680), where the player claims the device under a name and a
 password.
 
-It lists eight games at most, and always makes a quick match: no list of
-rooms, no private rooms.  A message box would stop the network while
-it is up, so it has none.  On the C64 it is 22 KB, with 21 KB free.
+It lists eight games and six rooms at most, and no private rooms.  A
+message box would stop the network while it is up, so it has none.  On
+the C64 it is 26 KB.
 
 It is built with `p8c` only (uilib uses modules that `prog8c` lacks), and
 with `src/uilib_features.p8`: keys from the KERNAL, so that a test's
@@ -75,6 +91,7 @@ routine takes it apart into the module's variables (good until the next
 |---|---|
 | `games(first, count)` | The games for this machine: `T_GAME` records.  `game()` gives `name`, `title`, `least`, `most`, `flags`, `link`, `record`, `filesize`, `online` |
 | `rooms(first, count, game)` | A game's open rooms: `T_ROOM` records.  `room()` gives `id`, `title`, `name` (the game), `members`, `most`, `flags` |
+| `about(width, game)` | What a game is: `T_ABOUT` records, a line of text each, wrapped to `width`.  `about_line()` gives `text` |
 | `scores(first, count, around, game)` | A score table: `T_SCORE` records.  `score()` gives `rank`, `points`, `name` |
 | `create(flags, players, game, room)`, `join(id, code)`, `quick(game)` | Into a room: `T_JOINED`, the members, then the answer.  `joined()` gives `name` (the game), `title` (the room), `text` (a private room's code) |
 | `start()` | The host starts the game |

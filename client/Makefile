@@ -19,9 +19,9 @@ CONFIG   = build/gen/client_config.p8
 SRCS     = $(wildcard src/*.p8 src/*/*.p8 ../src/*.p8 ../src/*/*.p8) ../p8lib.lock $(CONFIG)
 
 # the API's own directories and the libraries', from the manifest above
-DIRSC64    = build/gen:src:$(shell p8lib srcdirs -target c64 -own)
-DIRSCX16   = build/gen:src:$(shell p8lib srcdirs -target cx16 -own)
-DIRSCX16ZI = build/gen:src:src/cx16zi:$(shell p8lib srcdirs -target cx16 -own)
+DIRSC64    = build/gen:src:src/c64:$(shell p8lib srcdirs -target c64 -own)
+DIRSCX16   = build/gen:src:src/cx16:$(shell p8lib srcdirs -target cx16 -own)
+DIRSCX16ZI = build/gen:src:src/cx16zi:src/cx16:$(shell p8lib srcdirs -target cx16 -own)
 
 all: build/vaporc64.prg build/vaporcx16.prg build/vaporcx16zi.prg
 
