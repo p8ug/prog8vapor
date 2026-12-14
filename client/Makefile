@@ -6,6 +6,7 @@
 #                     build/x16zi/card/ (ZiModem): VAPOR and VAPOR.NON
 #   make disk         build/vapor.d64 too
 #   make check        the three programs checked (p8c only: uilib needs it)
+#   make map          where the memory of each build goes
 #
 # SERVER and PORT: the server it connects to.  make SERVER=vapor.example.org
 # ZIBASE: where the ZiModem card is ($$9F80; 0: look for it).
@@ -67,7 +68,17 @@ check: $(CONFIG)
 	$(PCC) -check -target cx16 -srcdirs "$(DIRSCX16)" src/vlobby.p8
 	$(PCC) -check -target cx16 -srcdirs "$(DIRSCX16ZI)" src/vlobby.p8
 
+# Where the memory goes: p8c's map of each build, and a summary of it.
+# Worth a look whenever something was added: the X16's main memory ends at
+# $9f00, and nothing should come as a surprise there.
+map: $(CONFIG)
+	mkdir -p build/map
+	$(PCC) -target c64 -map -srcdirs "$(DIRSC64)" -o build/map/vaporc64.prg src/vlobby.p8 > /dev/null
+	$(PCC) -target cx16 -map -srcdirs "$(DIRSCX16)" -o build/map/vaporcx16.prg src/vlobby.p8 > /dev/null
+	$(PCC) -target cx16 -map -srcdirs "$(DIRSCX16ZI)" -o build/map/vaporcx16zi.prg src/vlobby.p8 > /dev/null
+	python3 tools/memmap.py build/map/vaporc64.p8map build/map/vaporcx16.p8map build/map/vaporcx16zi.p8map
+
 clean:
 	rm -rf build
 
-.PHONY: all disk check clean FORCE
+.PHONY: all disk check map clean FORCE
