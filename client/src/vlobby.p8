@@ -36,6 +36,7 @@
 %zpreserved $b0,$b1
 %import textio
 %import diskio
+%import strings
 %import uilib
 %import vapor_lobby
 %import client_config
@@ -65,6 +66,7 @@ main {
     ubyte[GAMES] game_least
     ubyte[GAMES] game_most
     uword[GAMES] game_online
+    ubyte[GAMES] game_flags
     ubyte game_count
     ubyte game_at                   ; the game whose page or rooms are shown
     uword[ROOMS] room_ids
@@ -72,6 +74,16 @@ main {
     ubyte room_count
     ubyte[vapor.MEMBERS * WIDE] member_lines
     uword[vapor.MEMBERS + 4] @nosplit items
+    ubyte[vapor.MEMBERS + 4] actions    ; what Return on each of them does
+    const ubyte DO_NOTHING = 0
+    const ubyte DO_PLAY = 1         ; a quick match
+    const ubyte DO_OFFLINE = 2      ; the game, without the network
+    const ubyte DO_ROOMS = 3
+    const ubyte DO_NEW_ROOM = 4
+    const ubyte DO_SCORES = 5
+    const ubyte DO_BACK = 6
+    const ubyte DO_START = 7        ; in a room: the game
+    const ubyte DO_LEAVE = 8
     uilib.ListBox list = [&&items, 1, "Games", 0, 0, 0, 0, 0, 0, false]
     bool in_room
 
@@ -431,27 +443,32 @@ main {
             return
         }
         ^^ubyte name = &game_names + (game_at as uword) * vapor.NAME
+        if view == VIEW_ROOM
+            name = &vapor.room_game
         when view {
             VIEW_GAMES -> {
                 if game_count != 0
                     show_game(list.selected)
             }
-            VIEW_GAME -> {
-                when list.selected {
-                    0 -> {
+            VIEW_GAME, VIEW_ROOM -> {
+                when actions[list.selected] {
+                    DO_PLAY -> {
                         say2("a room of ", name)
                         vapor_lobby.quick(name)
                     }
-                    1 -> {
+                    DO_OFFLINE -> offline_game(name)
+                    DO_ROOMS -> {
                         room_count = 0
                         vapor_lobby.rooms(0, ROOMS, name)
                     }
-                    2 -> vapor_lobby.create(2, 0, name, "")
-                    3 -> {
+                    DO_NEW_ROOM -> vapor_lobby.create(2, 0, name, "")
+                    DO_SCORES -> {
                         say3("the best at ", name, ":")
                         vapor_lobby.scores(0, 8, false, name)
                     }
-                    else -> show_games()
+                    DO_BACK -> show_games()
+                    DO_START -> play()
+                    DO_LEAVE -> vapor.leave()
                 }
             }
             VIEW_ROOMS -> {
@@ -459,12 +476,6 @@ main {
                     vapor_lobby.join(room_ids[list.selected], "")
                 else
                     show_game(game_at)
-            }
-            VIEW_ROOM -> {
-                when list.selected {
-                    0 -> play()
-                    1 -> vapor.leave()
-                }
             }
         }
     }
@@ -505,14 +516,78 @@ main {
         say2("me: ", line)
     }
 
-    sub play() {
-        ; -- to the game: it is the file of the game's name
+    sub room_game_at() -> ubyte {
+        ; -- which of the listed games the room's is; 255: not among them
+        ubyte i
+        if game_count != 0 {
+            for i in 0 to game_count - 1 {
+                if strings.compare(&game_names + (i as uword) * vapor.NAME, &vapor.room_game) == 0
+                    return i
+            }
+        }
+        return 255
+    }
+
+    sub missing() -> ubyte {
+        ; -- how many players the room's game still needs
+        ubyte which = room_game_at()
+        ubyte least = 2
+        if which != 255
+            least = game_least[which]
+        ubyte here = 0
+        ubyte i
+        for i in 0 to vapor.MEMBERS - 1 {
+            if vapor.who_state[i] != vapor.M_EMPTY
+                here++
+        }
+        if here >= least
+            return 0
+        return least - here
+    }
+
+    sub on_disk(^^ubyte name) -> bool {
         diskio.drivenumber = restart_platform.device()
-        if not diskio.f_open(&vapor.room_game) {
-            say3("the game ", &vapor.room_game, " is not on this disk")
-            return
+        if not diskio.f_open(name) {
+            say3("the game ", name, " is not on this disk")
+            return false
         }
         diskio.f_close()
+        return true
+    }
+
+    sub offline_game(^^ubyte name) {
+        ; -- the game without the network: out of the room and off the
+        ;    server, and it is loaded; it comes back here when it ends
+        if not on_disk(name)
+            return
+        say2("loading ", name)
+        client_agent.stop()
+        uilib.done()
+        void vapor_lobby.start_offline(name, "vapor")
+        failed_start()
+    }
+
+    sub failed_start() {
+        ; -- still here: the game was not loaded, and the connection is closed
+        uilib.init()
+        txt.lowercase()
+        txt.cls()
+        layout()
+        status("the game could not be started")
+        wait = 2
+        offline()
+    }
+
+    sub play() {
+        ; -- to the game: it is the file of the game's name.  Not before
+        ;    the room has the players the game needs: the wait is here,
+        ;    not in the game.
+        if missing() != 0 {
+            say("not yet: the game needs another player")
+            return
+        }
+        if not on_disk(&vapor.room_game)
+            return
         say2("loading ", &vapor.room_game)
         client_agent.stop()
         uilib.done()
@@ -541,6 +616,7 @@ main {
                         game_least[game_count] = vapor_lobby.least
                         game_most[game_count] = vapor_lobby.most
                         game_online[game_count] = vapor_lobby.online
+                        game_flags[game_count] = vapor_lobby.flags
                         game_count++
                     }
                 }
@@ -691,12 +767,30 @@ main {
         game_at = which
         view = VIEW_GAME
         ^^ubyte title = &game_titles + (which as uword) * TITLE
-        items[0] = "play"
-        items[1] = "rooms"
-        items[2] = "new room"
-        items[3] = "scores"
-        items[4] = "back"
-        open_list(title, 5)
+        ubyte count = 0
+        items[count] = "play"
+        actions[count] = DO_PLAY
+        count++
+        if game_flags[which] & vapor_lobby.G_OFFLINE != 0 {
+            items[count] = "play offline"
+            actions[count] = DO_OFFLINE
+            count++
+        }
+        items[count] = "rooms"
+        actions[count] = DO_ROOMS
+        count++
+        items[count] = "new room"
+        actions[count] = DO_NEW_ROOM
+        count++
+        if game_flags[which] & vapor_lobby.G_SCORES != 0 {
+            items[count] = "scores"
+            actions[count] = DO_SCORES
+            count++
+        }
+        items[count] = "back"
+        actions[count] = DO_BACK
+        count++
+        open_list(title, count)
         if again
             return
         begin(title)
@@ -728,13 +822,32 @@ main {
 
     sub show_members(bool opened) {
         ; -- the room's members as the list: "name state"
-        ubyte count = 2
+        ; what to do there first: the game when enough are in the room (in
+        ; Vapor one can wait for them, and talk), the game without the
+        ; network where it is one, and the way out
+        ubyte count = 0
         ubyte i
-        items[0] = "start the game"
-        items[1] = "leave the room"
+        if missing() == 0
+            items[count] = "start the game"
+        else if missing() == 1
+            items[count] = "start (needs a player)"
+        else
+            items[count] = "start (needs players)"
+        actions[count] = DO_START
+        count++
+        ubyte which = room_game_at()
+        if which != 255 and game_flags[which] & vapor_lobby.G_OFFLINE != 0 {
+            items[count] = "play offline"
+            actions[count] = DO_OFFLINE
+            count++
+        }
+        items[count] = "leave the room"
+        actions[count] = DO_LEAVE
+        count++
+        ubyte first = count
         for i in 0 to vapor.MEMBERS - 1 {
             if vapor.who_state[i] != vapor.M_EMPTY {
-                ^^ubyte text = &member_lines + ((count - 2) as uword) * WIDE
+                ^^ubyte text = &member_lines + ((count - first) as uword) * WIDE
                 copy(text, vapor.member_name(i), vapor.NAME - 1)
                 ubyte at = 0
                 while text[at] != 0
@@ -749,6 +862,7 @@ main {
                     vapor.M_GONE -> copy(text + at + 1, "lost", 8)
                 }
                 items[count] = text
+                actions[count] = DO_NOTHING
                 count++
             }
         }

@@ -43,6 +43,12 @@ vapor_lobby {
     const ubyte T_SCORE  = $54      ; T
     const ubyte T_ABOUT  = $55      ; U
 
+    ; a game's flags
+    const ubyte G_FILE = 1          ; the server has its file
+    const ubyte G_SCORES = 2
+    const ubyte G_LOW = 4           ; low scores are better
+    const ubyte G_OFFLINE = 8       ; a game without the network too
+
     ; flags of a room
     const ubyte PRIVATE   = 1
     const ubyte AUTOSTART = 2       ; starts when everyone is ready
@@ -272,6 +278,20 @@ vapor_lobby {
     }
 
     ; ---- to a game and back ----
+
+    sub start_offline(str program, str launcher) -> bool {
+        ; -- load a game without a place in a room, to be played without
+        ;    the network: out of the room and off the server, no handoff
+        ;    record, a restart record that names this program (launcher).
+        ;    Comes back, with false, only when that failed.
+        vapor.bye()
+        vapor.clear_handoff()
+        socket.close_all()
+        vapor.status = 0
+        if restart.install(launcher, restart_platform.device())
+            void restart.launch(program)
+        return false
+    }
 
     sub start_game(str program, str launcher) -> bool {
         ; -- hand the place in the room over to the game and load it:

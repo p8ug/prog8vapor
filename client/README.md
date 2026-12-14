@@ -39,12 +39,17 @@ The list is a menu, and everything but typing can be done with it:
 - **A game's page**: what the game is, in the log (its title, the numbers
   of players, how many are there now, and the text the game was registered
   with), and what to do: *play* (a quick match: any open room, or a new
-  one), *rooms* (the open ones, to join one), *new room*, *scores*, *back*.
-- **A room**: *start the game*, *leave the room*, and its members with
-  their states.  Starting loads the game (the file of the game's name)
-  and hands the place over to it; when the game ends, its restart record
-  loads `vapor` again, which logs in with the ticket the game left and is
-  in the room again.
+  one), *play offline* (where the game is one without the network too),
+  *rooms* (the open ones, to join one), *new room*, *scores*, *back*.
+- **A room**: *start the game*, *play offline*, *leave the room*, and its
+  members with their states.  The game is not started before the room has
+  the players it needs: the first item says *start (needs a player)*
+  until then, and the wait is here, where one can talk, not in the game.
+  Starting loads the game (the file of the game's name) and hands the
+  place over to it; when the game ends, its restart record loads `vapor`
+  again, which logs in with the ticket the game left and is in the room
+  again.  *Play offline* leaves the room and the server and loads the
+  game without a ticket; it comes back here too when it ends.
 
 Cursor up and down move, Return chooses, cursor left (or STOP) is a step
 back.  A joystick does the same: up and down, fire or right to choose,
@@ -98,6 +103,7 @@ routine takes it apart into the module's variables (good until the next
 | `rename(name)` | The player's name: `T_LOGIN` with it, then the answer (status 4 taken, 5 not a name) |
 | `pair()` | Ask for a pairing code, to claim the device on the server's web page: `T_PAIR`, then the answer (status 1: claimed already).  `pair_code()` gives `text` (the code) and `seconds`.  When the player has typed it there, a `T_LOGIN` comes with the name, and `vapor.login_flags` has 1 |
 | `say(channel, player, line)` | Chat to `LOBBY`, `ROOM` or a `PLAYER`.  `message()` takes a `T_MESSAGE` apart: `channel`, `name`, `text`.  Set `vapor.hello_flags` to 1 before connecting |
+| `start_offline(program, launcher) -> bool` | Load a game to be played without the network: out of the room and off the server, no handoff record, a restart record that names `launcher`.  Returns only when that failed |
 | `start_game(program, launcher) -> bool` | Hand the place over and load the game: a ticket into the handoff record, bye, a restart record that names `launcher` (this program), and `program` is loaded.  Returns only when that failed |
 | `back(client) -> bool` | At the lobby client's start: log in with the ticket a game left.  False with `NO_TICKET`: started by hand |
 

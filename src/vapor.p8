@@ -407,9 +407,15 @@ vapor {
         ;    and nothing of the program runs afterwards (no defer).  Call
         ;    leave() before it to give up the place.
         ;    Started by hand: the same as bye(), and it comes back.
+        ;    A game that never was on the network may call it too: when a
+        ;    launcher started it, that one is loaded again.
         if not restart.check() {
             bye()
             return
+        }
+        if state == OFF {
+            ; never on the network: a game the launcher started without it
+            restart.go()
         }
         if state >= LOBBY {
             if not have_ticket {
