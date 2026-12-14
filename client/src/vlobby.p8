@@ -927,6 +927,8 @@ main {
         if vapor.answer_to == vapor_lobby.T_GAME {
             if not in_room
                 show_games()
+            else
+                show_members(false)     ; what the room's menu has depends on its game
             return
         }
         if vapor.answer_to == vapor_lobby.T_ROOM and vapor.status == vapor.OK {
