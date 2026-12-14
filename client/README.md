@@ -40,7 +40,8 @@ The list is a menu, and everything but typing can be done with it:
   of players, how many are there now, and the text the game was registered
   with), and what to do: *play* (a quick match: any open room, or a new
   one), *play offline* (where the game is one without the network too),
-  *rooms* (the open ones, to join one), *new room*, *scores*, *back*.
+  *download* or *update* (see below), *rooms* (the open ones, to join
+  one), *new room*, *scores*, *back*.
 - **A room**: *start the game*, *play offline*, *leave the room*, and its
   members with their states.  The game is not started before the room has
   the players it needs: the first item says *start (needs a player)*
@@ -56,6 +57,16 @@ back.  A joystick does the same: up and down, fire or right to choose,
 left for back.  It is the one in port 2 on the C64 and the first
 controller on the X16 (not the keyboard's).  Tab goes on to the log and
 the line; F5 and F7 in a room start the game and leave.
+
+**Downloads.**  Where the server has the files of a game's build for this
+machine and interface, the game's page offers *download*; where the disk
+got them from the server before and the server now has another version,
+*update*.  Each file comes into `vapor.tmp` first, and is put under its
+own name only when all of it came and its CRC is right (renamed, or
+copied where the drive cannot rename: the X16's card behind a Calypso), so
+a download that breaks leaves the game on the disk as it was.  Which
+versions the disk got is kept in `vapor.idx`.  The program does nothing
+else while a file comes.
 
 It stays running whatever the connection does.  Without one it tries
 again by itself, after 2 seconds and then after twice as long each time
@@ -96,6 +107,7 @@ routine takes it apart into the module's variables (good until the next
 |---|---|
 | `games(first, count)` | The games for this machine: `T_GAME` records.  `game()` gives `name`, `title`, `least`, `most`, `flags`, `link`, `record`, `filesize`, `online` |
 | `rooms(first, count, game)` | A game's open rooms: `T_ROOM` records.  `room()` gives `id`, `title`, `name` (the game), `members`, `most`, `flags` |
+| `file(game, number)` | Download a file of the game's build (0: the program): a `T_FILE` record (`file_head()` gives `filesize`, `crc`, `name` to save it under), `T_BLOCK` records with its bytes, then the answer.  `game()` gives `files` and `version` of the build |
 | `about(width, game)` | What a game is: `T_ABOUT` records, a line of text each, wrapped to `width`.  `about_line()` gives `text` |
 | `scores(first, count, around, game)` | A score table: `T_SCORE` records.  `score()` gives `rank`, `points`, `name` |
 | `create(flags, players, game, room)`, `join(id, code)`, `quick(game)` | Into a room: `T_JOINED`, the members, then the answer.  `joined()` gives `name` (the game), `title` (the room), `text` (a private room's code) |

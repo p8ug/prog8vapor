@@ -37,6 +37,7 @@
 %import textio
 %import diskio
 %import strings
+%import math
 %import uilib
 %import vapor_lobby
 %import client_config
@@ -67,6 +68,16 @@ main {
     ubyte[GAMES] game_most
     uword[GAMES] game_online
     ubyte[GAMES] game_flags
+    ubyte[GAMES] game_files         ; of its build that the server has
+    uword[GAMES] game_version       ; of that build
+
+    ; what was downloaded to this disk: the games' names and the versions
+    ; of their builds, kept in a file beside them
+    const ubyte ENTRY = vapor.NAME + 2
+    str indexfile = "vapor.idx"
+    str tempfile = "vapor.tmp"
+    ubyte[GAMES * ENTRY] index
+    bool index_read
     ubyte game_count
     ubyte game_at                   ; the game whose page or rooms are shown
     uword[ROOMS] room_ids
@@ -84,6 +95,7 @@ main {
     const ubyte DO_BACK = 6
     const ubyte DO_START = 7        ; in a room: the game
     const ubyte DO_LEAVE = 8
+    const ubyte DO_DOWNLOAD = 9     ; the game's files, to this disk
     uilib.ListBox list = [&&items, 1, "Games", 0, 0, 0, 0, 0, 0, false]
     bool in_room
 
@@ -457,6 +469,7 @@ main {
                         vapor_lobby.quick(name)
                     }
                     DO_OFFLINE -> offline_game(name)
+                    DO_DOWNLOAD -> download(game_at)
                     DO_ROOMS -> {
                         room_count = 0
                         vapor_lobby.rooms(0, ROOMS, name)
@@ -555,6 +568,218 @@ main {
         return true
     }
 
+    ; ------------------------------------------------------------------
+    ; downloads: a game's files from the server to this disk
+
+    sub index_load() {
+        if index_read
+            return
+        index_read = true
+        diskio.drivenumber = restart_platform.device()
+        if diskio.load(indexfile, &index) != &index + len(index)
+            sys.memset(&index, len(index), 0)
+    }
+
+    sub index_find(^^ubyte name) -> ubyte {
+        ; -- the entry of a game; 255: it was not downloaded to this disk
+        index_load()
+        ubyte i
+        for i in 0 to GAMES - 1 {
+            if index[i * ENTRY] != 0 and strings.compare(&index + i * ENTRY, name) == 0
+                return i
+        }
+        return 255
+    }
+
+    sub index_version(ubyte at) -> uword {
+        return mkword(index[at * ENTRY + vapor.NAME + 1], index[at * ENTRY + vapor.NAME])
+    }
+
+    sub index_put(^^ubyte name, uword version) {
+        ; -- note a game's version, and write the index
+        ubyte at = index_find(name)
+        ubyte i
+        if at == 255 {
+            at = 0
+            for i in 0 to GAMES - 1 {
+                if index[i * ENTRY] == 0 {
+                    at = i
+                    break
+                }
+            }
+        }
+        copy(&index + at * ENTRY, name, vapor.NAME - 1)
+        index[at * ENTRY + vapor.NAME] = lsb(version)
+        index[at * ENTRY + vapor.NAME + 1] = msb(version)
+        diskio.drivenumber = restart_platform.device()
+        diskio.delete(indexfile)
+        if not diskio.save(indexfile, &index, len(index))
+            say("the disk did not take vapor.idx")
+    }
+
+    sub download(ubyte which) {
+        ; -- all files of the game's build, then the note of its version
+        ^^ubyte name = &game_names + (which as uword) * vapor.NAME
+        ubyte part
+        for part in 0 to game_files[which] - 1 {
+            if not fetch(name, part) {
+                if online
+                    say("the download failed")
+                return
+            }
+        }
+        index_put(name, game_version[which])
+        say2(name, " is on this disk")
+        show_game(which)
+    }
+
+    sub fetch(^^ubyte name, ubyte part) -> bool {
+        ; -- one file: into a file of another name first, and under its own
+        ;    only when all of it came and its CRC is right.  The program
+        ;    does nothing else meanwhile.
+        ubyte[20] saveas
+        long total = 0
+        long got = 0
+        uword crc = 0
+        uword told = 0
+        bool head = false
+        bool writing = false
+        bool good = true
+        uword heard = cbm.RDTIM16()
+        diskio.drivenumber = restart_platform.device()
+        vapor_lobby.file(name, part)
+        repeat {
+            ubyte kind = vapor.poll()
+            if kind == 0 {
+                if cbm.RDTIM16() - heard > 60 * 40 {
+                    ; nothing for 40 seconds: the connection is no good
+                    status("the server went silent")
+                    good = false
+                    break
+                }
+                continue
+            }
+            heard = cbm.RDTIM16()
+            when kind {
+                vapor_lobby.T_FILE -> {
+                    if vapor_lobby.file_head() {
+                        head = true
+                        total = vapor_lobby.filesize
+                        copy(&saveas, vapor_lobby.name, len(saveas) - 1)
+                        begin("getting ")
+                        add(&saveas)
+                        add(", ")
+                        number_k(total)
+                        add(" kb")
+                        end()
+                        diskio.delete(tempfile)
+                        writing = diskio.f_open_w(tempfile)
+                        if not writing {
+                            say("this disk cannot be written to")
+                            good = false
+                        }
+                    }
+                }
+                vapor_lobby.T_BLOCK -> {
+                    ; the bytes go on coming when the disk failed: they are read and dropped
+                    if writing {
+                        ubyte i
+                        math.crc16_start(crc)
+                        for i in 0 to vapor.size - 1
+                            math.crc16_update(vapor.data[i])
+                        crc = math.crc16_end(0)
+                        if not diskio.f_write(vapor.data, vapor.size) {
+                            say("the disk is full, or failed")
+                            good = false
+                            diskio.f_close_w()
+                            writing = false
+                        }
+                        got += vapor.size
+                        if lsw(got >> 10) >= told + 4 {
+                            told = lsw(got >> 10)
+                            begin(" ")
+                            number(told)
+                            add(" kb")
+                            end()
+                        }
+                    }
+                }
+                vapor.T_ANSWER -> {
+                    if vapor.answer_to == vapor_lobby.T_FILE {
+                        if vapor.status != vapor.OK {
+                            status("the server has no such file")
+                            good = false
+                        }
+                        break
+                    }
+                }
+                vapor.T_ERROR -> {
+                    status("the connection is gone")
+                    good = false
+                    wait = 2
+                    break
+                }
+            }
+        }
+        if writing
+            diskio.f_close_w()
+        if good and (not head or got != total or crc != vapor_lobby.crc) {
+            say("the file did not come whole")
+            good = false
+        }
+        if good {
+            diskio.delete(&saveas)
+            diskio.rename(tempfile, &saveas)
+            if not exists(&saveas) {
+                ; a drive that does not rename (the X16's card behind a
+                ; Calypso says SYNTAX ERROR): the bytes are copied over
+                good = copy_file(tempfile, &saveas)
+                diskio.delete(tempfile)
+                if not good
+                    say("the disk did not take the file")
+            }
+        } else {
+            diskio.delete(tempfile)
+            if vapor.state == vapor.OFF
+                offline()
+        }
+        return good
+    }
+
+    sub exists(^^ubyte name) -> bool {
+        if not diskio.f_open(name)
+            return false
+        diskio.f_close()
+        return true
+    }
+
+    sub copy_file(^^ubyte source, ^^ubyte target) -> bool {
+        ; -- one file's bytes into another, both open at once
+        if not diskio.f_open(source)
+            return false
+        if not diskio.f_open_w(target) {
+            diskio.f_close()
+            return false
+        }
+        bool good = true
+        repeat {
+            uword count = diskio.f_read(&message, len(message))
+            if count == 0
+                break
+            if not diskio.f_write(&message, count) {
+                good = false
+                break
+            }
+        }
+        diskio.f_close_w()
+        diskio.f_close()
+        return good
+    }
+
+    sub number_k(long bytes) {
+        number(lsw((bytes + 1023) >> 10))
+    }
+
     sub offline_game(^^ubyte name) {
         ; -- the game without the network: out of the room and off the
         ;    server, and it is loaded; it comes back here when it ends
@@ -617,6 +842,8 @@ main {
                         game_most[game_count] = vapor_lobby.most
                         game_online[game_count] = vapor_lobby.online
                         game_flags[game_count] = vapor_lobby.flags
+                        game_files[game_count] = vapor_lobby.files
+                        game_version[game_count] = vapor_lobby.version
                         game_count++
                     }
                 }
@@ -775,6 +1002,20 @@ main {
             items[count] = "play offline"
             actions[count] = DO_OFFLINE
             count++
+        }
+        if game_files[which] != 0 {
+            ; the server has it: offered when this disk did not get it from
+            ; there, or got another version
+            ubyte at = index_find(&game_names + (which as uword) * vapor.NAME)
+            if at == 255 {
+                items[count] = "download"
+                actions[count] = DO_DOWNLOAD
+                count++
+            } else if index_version(at) != game_version[which] {
+                items[count] = "update"
+                actions[count] = DO_DOWNLOAD
+                count++
+            }
         }
         items[count] = "rooms"
         actions[count] = DO_ROOMS

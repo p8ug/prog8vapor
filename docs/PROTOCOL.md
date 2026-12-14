@@ -169,7 +169,7 @@ again; the third failure closes the connection (`E`).
 | `Q` quick | game (str) | Join any open room of the game that has a place, or make one (which starts by itself) |
 | `T` table | first (2), count (1), which (1), game (str) | Scores of a game: `which` 0 from the top, 1 around this player.  A `T` for each, then `A` with the total |
 | `U` about | width (1), game (str) | What a game is: its text in lines of at most `width` characters (16 to 120), a `U` for each, at most 12, then `A` with their number.  In a room too |
-| `F` file | offset (4), game (str) | Download the game's file from that offset (0, or where a broken download stopped): an `F`, then `B` records, then `A` |
+| `F` file | offset (4), game (str), number (1) | Download a file of the game's build for this client's machine and interface, from that offset (0, or where a broken download stopped): an `F`, then `B` records, then `A`.  Number: which of the build's files, 0 the program; a request may end before it, and means 0 |
 
 `C`, `J` and `Q` are answered with `J` and a `W` for each member, then
 `A`; or with `A` alone and why not.
@@ -202,7 +202,7 @@ again; the third failure closes the connection (`E`).
 | `K` key | kind (1), then by kind | Kind 0, credentials: device id (4), secret (16); the client keeps them (on disk).  Kind 1, a ticket: ticket (8), seconds it lasts (2), the server's IPv4 address (4) and port (2) to use it at |
 | `L` login | status (1), flags (1), name (str) | The answer to `L`, and again whenever the account changes (a new name, claimed on the web).  Flags: 1 the account is claimed; 2 a place in a room was kept and is taken again: `J` and the `W`s follow (in a login's answer only) |
 | `P` pair | seconds it lasts (2), code (str) | A pairing code to type into the web page |
-| `G` game | flags (1), least players (1), most players (1), link class (1), largest record (2), file size (4), players online (2), game (str), title (str) | One game of a list.  Flags: 1 can be downloaded, 2 has a score table, 4 low scores are better, 8 the program is also a game without the network when it is started without a ticket (alone, or for players at one machine).  Link class and largest record: what the game needs.  Title: at most 24 characters |
+| `G` game | flags (1), least players (1), most players (1), link class (1), largest record (2), file size (4), players online (2), game (str), title (str), files (1), version (2) | One game of a list.  Flags: 1 can be downloaded, 2 has a score table, 4 low scores are better, 8 the program is also a game without the network when it is started without a ticket (alone, or for players at one machine).  Link class and largest record: what the game needs.  Title: at most 24 characters.  File size: of all the files of the build for this client that the server has, 0 when it has none.  Files: how many they are.  Version: a number that is another when one of them changed |
 | `R` room | room id (2), flags (1), players (1), most players (1), game (str), room (str) | One room of a list.  Flags: 2 a game is being played |
 | `J` joined | room id (2), your slot (1), most players (1), flags (1), game (str), room (str), code (str) | You are in this room.  Flags as in `C`, and 4: a game is on and you are playing (back after a lost connection).  Code: of a private room, else empty |
 | `W` who | slot (1), state (1), flags (1), name (str) | A member of your room: for every member after `J`, and at each change.  Flags: 1 the host |
@@ -494,11 +494,20 @@ be closed to such scores, or to guests.
 
 ## Files
 
-A game's entry says whether it can be downloaded and how large its file
-is, so a client can say how long it will take before it asks.  `F` sends
-one file, the program to load.  Blocks are base records unless the client's
+A game is registered with a build for each machine and network interface,
+and the server may have the files of a build: one, the program, or more,
+the program first.  A game's entry in the list says whether (flag 1), how
+many files, how large they are together, and the build's version, so a
+client can say how long a download will take, and whether what it once
+downloaded is still what the server has.  (The version is the CRC of the
+files' CRCs; a client keeps it with the files and compares.)
+
+`F` sends one file of the build for the asking client's machine and
+interface.  Its `F` record has the size, the CRC and the name to save it
+under: the game's name for the program, which is what is loaded, and the
+file's own for the others.  Blocks are base records unless the client's
 hello allowed longer ones.  The client checks the CRC (polynomial $1021,
-start 0) over the whole file.
+start 0) over the whole file, and puts the file in its place only then.
 
 While a file is sent the client sends nothing; the server takes the bytes
 that leave as a sign of life.

@@ -42,6 +42,8 @@ vapor_lobby {
     const ubyte T_ROOM   = $52      ; R
     const ubyte T_SCORE  = $54      ; T
     const ubyte T_ABOUT  = $55      ; U
+    const ubyte T_FILE   = $46      ; F
+    const ubyte T_BLOCK  = $42      ; B
 
     ; a game's flags
     const ubyte G_FILE = 1          ; the server has its file
@@ -72,6 +74,9 @@ vapor_lobby {
     ubyte link                      ; the link class a game needs
     uword record                    ; the largest record it needs
     long filesize
+    ubyte files                     ; of a game's build here to download
+    uword version                   ; of that build: another when a file changed
+    uword crc                       ; of a file that comes
     uword online                    ; players of a game now
     uword id                        ; a room's
     ubyte members                   ; in a room of a list
@@ -118,6 +123,15 @@ vapor_lobby {
         online = mkword(d[11], d[10])
         name = d + 12
         title = after(name)
+        ; the number of files and the build's version, from a server that says them
+        ^^ubyte more = after(title)
+        files = 0
+        version = 0
+        if more + 3 <= vapor.data + vapor.size {
+            files = more[0]
+            version = mkword(more[2], more[1])
+        } else if flags & G_FILE != 0
+            files = 1
         return true
     }
 
@@ -153,6 +167,29 @@ vapor_lobby {
         vapor.put(around as ubyte)
         vapor.puts(ofgame)
         void vapor.end()
+    }
+
+    sub file(str ofgame, ubyte number) {
+        ; -- download a file of the game's build for this machine and
+        ;    interface (0: the program): a T_FILE record, T_BLOCK records
+        ;    with its bytes, then the answer
+        vapor.begin(T_FILE)
+        vapor.putl(0)
+        vapor.puts(ofgame)
+        vapor.put(number)
+        void vapor.end()
+    }
+
+    sub file_head() -> bool {
+        ; -- of a T_FILE record: filesize, crc (CRC-16/XMODEM of the whole
+        ;    file), name (to save it under)
+        if vapor.size < 7
+            return false
+        ^^ubyte d = vapor.data
+        filesize = mklong(d[3], d[2], d[1], d[0])
+        crc = mkword(d[5], d[4])
+        name = d + 6
+        return true
     }
 
     sub about(ubyte width, str ofgame) {

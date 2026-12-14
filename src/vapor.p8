@@ -522,7 +522,7 @@ vapor {
 
     sub put(ubyte number) {
         if txn != 255 {
-            tx[txn + 2 as uword] = number
+            tx[(txn as uword) + 2] = number
             txn++
         }
     }
@@ -560,7 +560,7 @@ vapor {
         if state == OFF
             return false
         tx[1] = txn
-        uword total = txn + 2 as uword
+        uword total = (txn as uword) + 2
         if socket.send_all(fd, tx, total) != total {
             lost(LOST)
             return false
@@ -595,7 +595,7 @@ vapor {
                     kind = T_ERROR
                     return kind
                 }
-                uword need = rx[rxpos + 1] + 2 as uword
+                uword need = (rx[rxpos + 1] as uword) + 2     ; the length first: 255 and 2 are more than a byte
                 if rxlen >= need {
                     kind = rx[rxpos]
                     size = rx[rxpos + 1]

@@ -23,7 +23,13 @@ DIRSC64    = build/gen:src:src/c64:$(shell p8lib srcdirs -target c64 -own)
 DIRSCX16   = build/gen:src:src/cx16:$(shell p8lib srcdirs -target cx16 -own)
 DIRSCX16ZI = build/gen:src:src/cx16zi:src/cx16:$(shell p8lib srcdirs -target cx16 -own)
 
-all: build/vaporc64.prg build/vaporcx16.prg build/vaporcx16zi.prg
+# The ZiModem build is not in "all" for now: with the downloads in it the
+# program is some 770 bytes too long for the X16's main memory.  uilib
+# keeps 4 KB there for the screen under menus, which this program has
+# none of; when that can be turned down, it fits again.  "make zi" tries it.
+all: build/vaporc64.prg build/vaporcx16.prg
+
+zi: build/vaporcx16zi.prg
 
 build/gen:
 	mkdir -p build/gen
@@ -48,9 +54,8 @@ build/vaporcx16zi.prg: $(SRCS)
 disk: all
 	rm -f build/vapor.d64
 	c1541 -format "vapor,01" d64 build/vapor.d64 -write build/vaporc64.prg vapor > /dev/null
-	mkdir -p build/x16 build/x16zi
+	mkdir -p build/x16
 	cp build/vaporcx16.prg build/x16/VAPOR
-	cp build/vaporcx16zi.prg build/x16zi/VAPOR
 
 check: $(CONFIG)
 	$(PCC) -check -target c64 -srcdirs "$(DIRSC64)" src/vlobby.p8
@@ -60,4 +65,4 @@ check: $(CONFIG)
 clean:
 	rm -rf build
 
-.PHONY: all disk check clean FORCE
+.PHONY: all zi disk check clean FORCE
