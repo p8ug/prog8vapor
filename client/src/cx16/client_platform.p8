@@ -6,11 +6,9 @@
 ; and work on the disk, are in an overlay: bank 1 of the X16's high memory
 ; (p8c's %overlay; docs/OVERLAYS.md there).  The program is two files then,
 ; the loader and vapor.non.  Nothing here is called while a game's records
-; come in, and none of it hands an address in high memory on.  diskio is
-; not among them: the Calypso's driver loads its net.bin into high memory
-; with it, which code that is itself there cannot do.
+; come in, and none of it hands an address in high memory on.
 ;
-%overlay 1, main.fetch, main.download, main.copy_file, main.exists, main.index_load, main.index_find, main.index_put, main.on_disk, main.login, main.layout, main.show_game, main.show_rooms, main.typed, main.offline
+%overlay 1, diskio, main.fetch, main.download, main.copy_file, main.exists, main.index_load, main.index_find, main.index_put, main.on_disk, main.layout
 
 client_platform {
     %option ignore_unused
