@@ -1,0 +1,15 @@
+{
+  "libraries": {
+    "restart": {
+      "commit": "9c0c31cf36347146ed9c06a33f7437e39506eef5",
+      "git": "https://github.com/p8ug/prog8restart",
+      "requested": {}
+    },
+    "socket": {
+      "commit": "24db0a7a75a6d00d68677236db84fee12cde2e24",
+      "git": "https://github.com/p8ug/prog8socket",
+      "requested": {}
+    }
+  },
+  "version": 1
+}
