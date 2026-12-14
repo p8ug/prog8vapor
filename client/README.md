@@ -25,8 +25,8 @@ On the X16 the program is two files, which belong on the card together:
 `VAPOR`, a small loader, and `VAPOR.NON`, the program with its overlay.
 The X16's main memory ends at `$9f00`, and with the ZiModem driver the
 program and its buffers are more than that; so the parts that run seldom
-and work on the disk (the login with its key file, the downloads) are in
-an overlay, in bank 1 of high memory (`src/cx16/client_platform.p8`,
+(the login, the downloads, the pages of the menus) are in an overlay, in
+bank 1 of high memory (`src/cx16/client_platform.p8`,
 p8c's `%overlay`).
 
 `SERVER` and `PORT` (8665) are the server the program connects to.
