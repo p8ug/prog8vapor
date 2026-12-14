@@ -9,6 +9,11 @@
       "commit": "24db0a7a75a6d00d68677236db84fee12cde2e24",
       "git": "https://github.com/p8ug/prog8socket",
       "requested": {}
+    },
+    "uilib": {
+      "commit": "c6e9bc64bc871fe3ea9518e825db611dd39e32dc",
+      "git": "https://github.com/p8ug/prog8uilib",
+      "requested": {}
     }
   },
   "version": 1

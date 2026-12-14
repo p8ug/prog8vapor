@@ -1,19 +1,22 @@
-# vapor: the Prog8 client library
+# Vapor for Prog8: the API and the Vapor Client
 
-The core client of the [Vapor protocol](docs/PROTOCOL.md) for a game
-written in Prog8: the part a game needs to take its place in a room, play
-and report the result.  It is a p8lib package (`vapor`) on top of the
-`socket` library and the [`restart`](https://github.com/p8ug/prog8restart) library, for the C64 (Ultimate, UCI) and the Commander X16
-(Calypso, or ZiModem).  `vapor_lobby`, for a lobby client, is the second
-module.
+Two things for the C64 (Ultimate, UCI) and the Commander X16 (Calypso, or
+ZiModem), which speak the [Vapor protocol](docs/PROTOCOL.md) to a Vapor
+server:
 
-```
-p8lib install p8ug/prog8vapor
-```
+- **The Vapor API** (`src/`, the p8lib package `vapor`): what a game is
+  built with to take its place in a room, play and report the result.
 
-The server (`vapord`), the lobby client players load and example games are
-in the `vapord` repository; `docs/PROTOCOL.md` here is a copy of its
-protocol, the version this library speaks.
+  ```
+  p8lib install p8ug/prog8vapor
+  ```
+
+- **The Vapor Client** (`client/`): the program a player loads, the
+  lobby.  It logs in, lists the games, makes a match and starts the game.
+
+The server (`vapord`) and example games are in the `vapord` repository;
+`docs/PROTOCOL.md` here is a copy of its protocol, the version these
+speak.  The rest of this page is the API.
 
 In the demo's C64 build the library is about 7 KB, with its two record
 buffers (384 and 257 bytes).
@@ -120,30 +123,11 @@ What `poll()` gives, and what is set then:
 `status` values of the library's own: `LOST` ($80), `NO_NET` ($81, see
 `socket.errno`), `NO_TICKET` ($82), `BAD` ($83, a record it cannot take).
 
-## For a lobby client: `vapor_lobby`
+## The Vapor Client
 
-`%import vapor_lobby` adds what the protocol's full profile needs on top:
-a game does not import it.  A request is sent, and its answer comes
-through `vapor.poll()` like everything else: a list's entries one by one,
-then `T_ANSWER` with the request's type in `vapor.answer_to` and the
-list's total in `vapor.value`.  For a record that `poll()` gave, a
-routine takes it apart into the module's variables (good until the next
-`poll()`).
-
-| Subroutine | |
-|---|---|
-| `games(first, count)` | The games for this machine: `T_GAME` records.  `game()` gives `name`, `title`, `least`, `most`, `flags`, `link`, `record`, `filesize`, `online` |
-| `rooms(first, count, game)` | A game's open rooms: `T_ROOM` records.  `room()` gives `id`, `title`, `name` (the game), `members`, `most`, `flags` |
-| `scores(first, count, around, game)` | A score table: `T_SCORE` records.  `score()` gives `rank`, `points`, `name` |
-| `create(flags, players, game, room)`, `join(id, code)`, `quick(game)` | Into a room: `T_JOINED`, the members, then the answer.  `joined()` gives `name` (the game), `title` (the room), `text` (a private room's code) |
-| `start()` | The host starts the game |
-| `rename(name)` | The player's name: `T_LOGIN` with it, then the answer (status 4 taken, 5 not a name) |
-| `pair()` | Ask for a pairing code, to claim the device on the server's web page: `T_PAIR`, then the answer (status 1: claimed already).  `pair_code()` gives `text` (the code) and `seconds`.  When the player has typed it there, a `T_LOGIN` comes with the name, and `vapor.login_flags` has 1 |
-| `say(channel, player, line)` | Chat to `LOBBY`, `ROOM` or a `PLAYER`.  `message()` takes a `T_MESSAGE` apart: `channel`, `name`, `text`.  Set `vapor.hello_flags` to 1 before connecting |
-| `start_game(program, launcher) -> bool` | Hand the place over and load the game: a ticket into the handoff record, bye, a restart record that names `launcher` (this program), and `program` is loaded.  Returns only when that failed |
-| `back(client) -> bool` | At the lobby client's start: log in with the ticket a game left.  False with `NO_TICKET`: started by hand |
-
-Not there yet: downloads.
+`client/` is the program players load, the lobby (`client/README.md`).
+It and its module `vapor_lobby` are not part of what a game gets from
+this package.
 
 ## Licence
 

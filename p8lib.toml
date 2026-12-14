@@ -1,6 +1,6 @@
 [package]
 name = "vapor"
-description = "The core client of the Vapor game server protocol, for a game."
+description = "The Vapor API: what a game needs to play on a Vapor server."
 license = "MIT"
 docs = ["README.md", "docs/PROTOCOL.md"]
 prog8 = "14"             # the oldest version of the language this is written for
@@ -13,3 +13,6 @@ cx16   = ["src/cx16"]
 [dependencies]
 socket = "p8ug/prog8socket"
 restart = "p8ug/prog8restart"
+
+[dev-dependencies]
+uilib = "p8ug/prog8uilib"

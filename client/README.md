@@ -1,0 +1,87 @@
+# The Vapor Client
+
+The program a player loads: `LOAD"VAPOR",8` and `RUN`.  It is the lobby:
+it logs the player in, shows the games, makes a match, loads the game and
+hands the place in the room over to it, and is loaded again when the game
+ends.  It is the one program that knows which server to talk to; a game
+knows only what the Vapor Client left for it.
+
+(Names, here and in the other documents: **the Vapor Client** is this
+program, **the Vapor API** is the library in `../src` that a game is
+built with, and a **game** is a game.  All of them are clients of a Vapor
+server in the protocol's sense, which is why the word alone is not used
+for any one of them.)
+
+## Building
+
+```
+p8lib install                    # in the repository's root: the libraries
+make SERVER=vapor.example.org    # build/vaporc64.prg, vaporcx16.prg (Calypso), vaporcx16zi.prg (ZiModem)
+make disk                        # build/vapor.d64, and build/x16/VAPOR, build/x16zi/VAPOR
+```
+
+`SERVER` and `PORT` (8665) are the server the program connects to.
+`ZIBASE` is where the X16's ZiModem card is (`$9F80`; 0: the driver looks
+for it, which takes seconds).
+
+## What it does
+
+`src/vlobby.p8` is the program, on `vapor_lobby` and
+[uilib](https://github.com/p8ug/prog8uilib)'s widgets that stay on the
+screen: the games on the left (Return on one: a quick match, and the list
+becomes the room's members), a log on the right, and a line for chat and
+commands (`/name x`).  On a screen of 40 columns the list is above, six
+lines of it, and the log below with the whole width.  F5 in a room loads the game (the file of the
+game's name) and hands the place over to it; when the game ends, its
+restart record loads `vapor` again, which logs in with the ticket the
+game left.  F7 leaves the room.
+
+It stays running whatever the connection does.  Without one it tries
+again by itself, after 2 seconds and then after twice as long each time
+up to a minute, and F1 tries at once; a connection that breaks puts it
+back there (but not when the same player logged in somewhere else: then
+only F1 connects).  A game whose file is not on the disk is said so, not
+loaded.  It ends only when STOP is pressed twice, on the list or the log.
+
+The program owns the loop: `uilib.pollkey()` gives a key or nothing, and
+between keys it takes up to four records from `vapor.poll()`.
+
+At its first start it is a guest, and keeps the device's credentials in
+the file `vapor.key` on the disk it was loaded from; from then on it is
+that player.  `/pair` shows a pairing code for the server's web page
+(port 8680), where the player claims the device under a name and a
+password.
+
+It lists eight games at most, and always makes a quick match: no list of
+rooms, no private rooms.  A message box would stop the network while
+it is up, so it has none.  On the C64 it is 22 KB, with 21 KB free.
+
+It is built with `p8c` only (uilib uses modules that `prog8c` lacks), and
+with `src/uilib_features.p8`: keys from the KERNAL, so that a test's
+control agent can type them.  `src/socket_features.p8` trims the socket
+library: no UDP, no long reads, and two connections on the ZiModem card.
+
+## For a lobby client: `vapor_lobby`
+
+`%import vapor_lobby` adds what the protocol's full profile needs on top:
+a game does not import it.  A request is sent, and its answer comes
+through `vapor.poll()` like everything else: a list's entries one by one,
+then `T_ANSWER` with the request's type in `vapor.answer_to` and the
+list's total in `vapor.value`.  For a record that `poll()` gave, a
+routine takes it apart into the module's variables (good until the next
+`poll()`).
+
+| Subroutine | |
+|---|---|
+| `games(first, count)` | The games for this machine: `T_GAME` records.  `game()` gives `name`, `title`, `least`, `most`, `flags`, `link`, `record`, `filesize`, `online` |
+| `rooms(first, count, game)` | A game's open rooms: `T_ROOM` records.  `room()` gives `id`, `title`, `name` (the game), `members`, `most`, `flags` |
+| `scores(first, count, around, game)` | A score table: `T_SCORE` records.  `score()` gives `rank`, `points`, `name` |
+| `create(flags, players, game, room)`, `join(id, code)`, `quick(game)` | Into a room: `T_JOINED`, the members, then the answer.  `joined()` gives `name` (the game), `title` (the room), `text` (a private room's code) |
+| `start()` | The host starts the game |
+| `rename(name)` | The player's name: `T_LOGIN` with it, then the answer (status 4 taken, 5 not a name) |
+| `pair()` | Ask for a pairing code, to claim the device on the server's web page: `T_PAIR`, then the answer (status 1: claimed already).  `pair_code()` gives `text` (the code) and `seconds`.  When the player has typed it there, a `T_LOGIN` comes with the name, and `vapor.login_flags` has 1 |
+| `say(channel, player, line)` | Chat to `LOBBY`, `ROOM` or a `PLAYER`.  `message()` takes a `T_MESSAGE` apart: `channel`, `name`, `text`.  Set `vapor.hello_flags` to 1 before connecting |
+| `start_game(program, launcher) -> bool` | Hand the place over and load the game: a ticket into the handoff record, bye, a restart record that names `launcher` (this program), and `program` is loaded.  Returns only when that failed |
+| `back(client) -> bool` | At the lobby client's start: log in with the ticket a game left.  False with `NO_TICKET`: started by hand |
+
+Not there yet: downloads.

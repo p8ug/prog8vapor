@@ -1,0 +1,22 @@
+;
+; uilib's feature switches for the lobby client (in place of uilib's own
+; file, which this directory comes before): keys from the KERNAL, so that
+; the control agent can type them (it sits on GETIN), and nothing in an
+; REU.
+;
+uilib_features {
+    %option ignore_unused
+
+    const bool USE_XMEM = false
+    const long XMEM_SAVE_SIZE = 16384
+    const bool USE_KEYBOARD = false
+    const bool USE_SHORTCUTS = false
+    const bool USE_CLIPBOARD = false
+    const ubyte CLIPBOARD_SIZE = 64
+    const bool USE_LINE_ENDS = false
+    const bool USE_CHARSET = false
+    const bool CHARSET_OSCII = false
+    const bool USE_IDLE = false
+    const uword FILES_BUFFER_SIZE = 768
+    const ubyte FILES_MAX = 48
+}
