@@ -16,9 +16,18 @@ for any one of them.)
 
 ```
 p8lib install                    # in the repository's root: the libraries
-make SERVER=vapor.example.org    # build/vaporc64.prg, vaporcx16.prg (Calypso), vaporcx16zi.prg (ZiModem)
-make disk                        # build/vapor.d64, and build/x16/VAPOR, build/x16zi/VAPOR
+make SERVER=vapor.example.org    # build/vaporc64.prg; build/x16/card/ (Calypso) and
+                                 # build/x16zi/card/ (ZiModem): VAPOR and VAPOR.NON
+make disk                        # build/vapor.d64 too
 ```
+
+On the X16 the program is two files, which belong on the card together:
+`VAPOR`, a small loader, and `VAPOR.NON`, the program with its overlay.
+The X16's main memory ends at `$9f00`, and with the ZiModem driver the
+program and its buffers are more than that; so the parts that run seldom
+and work on the disk (the login with its key file, the downloads) are in
+an overlay, in bank 1 of high memory (`src/cx16/client_platform.p8`,
+p8c's `%overlay`).
 
 `SERVER` and `PORT` (8665) are the server the program connects to.
 `ZIBASE` is where the X16's ZiModem card is (`$9F80`; 0: the driver looks

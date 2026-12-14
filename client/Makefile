@@ -2,8 +2,9 @@
 # The Vapor Client: the program a player loads as "vapor".
 #
 #   p8lib install     in the repository's root: the libraries (once)
-#   make              build/vaporc64.prg, vaporcx16.prg (Calypso), vaporcx16zi.prg (ZiModem)
-#   make disk         build/vapor.d64, build/x16/VAPOR, build/x16zi/VAPOR
+#   make              build/vaporc64.prg; build/x16/card/ (Calypso) and
+#                     build/x16zi/card/ (ZiModem): VAPOR and VAPOR.NON
+#   make disk         build/vapor.d64 too
 #   make check        the three programs checked (p8c only: uilib needs it)
 #
 # SERVER and PORT: the server it connects to.  make SERVER=vapor.example.org
@@ -23,13 +24,11 @@ DIRSC64    = build/gen:src:src/c64:$(shell p8lib srcdirs -target c64 -own)
 DIRSCX16   = build/gen:src:src/cx16:$(shell p8lib srcdirs -target cx16 -own)
 DIRSCX16ZI = build/gen:src:src/cx16zi:src/cx16:$(shell p8lib srcdirs -target cx16 -own)
 
-# The ZiModem build is not in "all" for now: with the downloads in it the
-# program is some 770 bytes too long for the X16's main memory.  uilib
-# keeps 4 KB there for the screen under menus, which this program has
-# none of; when that can be turned down, it fits again.  "make zi" tries it.
-all: build/vaporc64.prg build/vaporcx16.prg
-
-zi: build/vaporcx16zi.prg
+# The X16's builds are two files each, a loader and vapor.non with the
+# program and its overlay (src/cx16/client_platform.p8), under the names
+# they have on the card: build/x16/card/VAPOR and VAPOR.NON for the
+# Calypso, build/x16zi/card/ for the ZiModem.
+all: build/vaporc64.prg build/x16/card/VAPOR build/x16zi/card/VAPOR
 
 build/gen:
 	mkdir -p build/gen
@@ -45,17 +44,23 @@ FORCE:
 build/vaporc64.prg: $(SRCS)
 	$(PCC) $(PCCARGS) -target c64 -srcdirs "$(DIRSC64)" -o $@ src/vlobby.p8
 
-build/vaporcx16.prg: $(SRCS)
-	$(PCC) $(PCCARGS) -target cx16 -srcdirs "$(DIRSCX16)" -o $@ src/vlobby.p8
+build/x16/card/VAPOR: $(SRCS)
+	mkdir -p build/x16
+	$(PCC) $(PCCARGS) -meminfo -target cx16 -srcdirs "$(DIRSCX16)" -o build/x16/vapor.prg src/vlobby.p8
+	mkdir -p build/x16/card
+	cp build/x16/vapor.prg build/x16/card/VAPOR
+	cp build/x16/vapor.non build/x16/card/VAPOR.NON
 
-build/vaporcx16zi.prg: $(SRCS)
-	$(PCC) $(PCCARGS) -target cx16 -srcdirs "$(DIRSCX16ZI)" -o $@ src/vlobby.p8
+build/x16zi/card/VAPOR: $(SRCS)
+	mkdir -p build/x16zi
+	$(PCC) $(PCCARGS) -meminfo -target cx16 -srcdirs "$(DIRSCX16ZI)" -o build/x16zi/vapor.prg src/vlobby.p8
+	mkdir -p build/x16zi/card
+	cp build/x16zi/vapor.prg build/x16zi/card/VAPOR
+	cp build/x16zi/vapor.non build/x16zi/card/VAPOR.NON
 
 disk: all
 	rm -f build/vapor.d64
 	c1541 -format "vapor,01" d64 build/vapor.d64 -write build/vaporc64.prg vapor > /dev/null
-	mkdir -p build/x16
-	cp build/vaporcx16.prg build/x16/VAPOR
 
 check: $(CONFIG)
 	$(PCC) -check -target c64 -srcdirs "$(DIRSC64)" src/vlobby.p8
@@ -65,4 +70,4 @@ check: $(CONFIG)
 clean:
 	rm -rf build
 
-.PHONY: all zi disk check clean FORCE
+.PHONY: all disk check clean FORCE

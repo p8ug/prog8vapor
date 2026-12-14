@@ -1,6 +1,15 @@
 ;
 ; The Vapor Client on the Commander X16: what differs from the other machines.
 ;
+; The X16's main memory ends at $9f00, and the program with its buffers is
+; larger than that with the ZiModem driver.  So the parts that run seldom,
+; and work on the disk, are in an overlay: bank 1 of the X16's high memory
+; (p8c's %overlay; docs/OVERLAYS.md there).  The program is two files then,
+; the loader and vapor.non.  Nothing here is called while a game's records
+; come in, and none of it hands an address in high memory on.
+;
+%overlay 1, diskio, main.fetch, main.download, main.copy_file, main.exists, main.index_load, main.index_find, main.index_put, main.on_disk, main.layout
+
 client_platform {
     %option ignore_unused
 
