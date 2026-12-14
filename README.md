@@ -51,6 +51,20 @@ main {
 
 `vdemo.p8` in the `vapord` repository (`p8/demo`) is a whole one.
 
+## One build for each network interface
+
+A program is built for one network interface: the socket library has a
+driver for each (UCI on the C64; Calypso or ZiModem on the X16), picked
+by the `socket_platform.p8` that comes first in `-srcdirs`.  The API says
+in its hello which one the build is for, with the id that
+`vapor_interface.p8` has: `UCI64` and `CALY1` are the ones in `src/c64`
+and `src/cx16`.  A build for another interface puts its own
+`vapor_interface.p8` beside its `socket_platform.p8` (the Vapor Client's
+ZiModem build has both in `client/src/cx16zi`).  The server offers a
+player the games that are registered with a build for the interface the
+player's Vapor Client has, and that is the build the Vapor Client starts
+(`docs/PROTOCOL.md`, "Network interfaces").
+
 ## Rules
 
 - **`poll()` never waits**, and must be called every few seconds at

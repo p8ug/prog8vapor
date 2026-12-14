@@ -142,6 +142,7 @@ First, once.
 | columns (1), rows (1) | of the screen |
 | game (str) | a game's name, or empty.  A client built into a game gives the game: its lists, its lobby chat and its scores are that game's only.  A game the server does not have: `E`, status 2 |
 | client (str) | the client program's name and version, for the server's log |
+| interface (5) | the id of the network interface the program is built for, see [Network interfaces](#network-interfaces): five characters of ASCII, not a string (no 0 after it).  A hello may end before it: then the server knows the machine only |
 
 ### `L` login
 
@@ -248,6 +249,32 @@ waits for a client than its link moves in two seconds, chat is dropped,
 the oldest first.  Game records
 (`D`, `V`, `S`, `O`, `W`) are never dropped: a client that cannot keep up
 with them for 30 seconds is closed with `E`.
+
+## Network interfaces
+
+A machine reaches the network through one of several pieces of hardware,
+and a program is built for one of them: the same game is a different file
+for an X16 with a Calypso and for one with a ZiModem card.  So a game is
+registered with a build for each machine and interface it supports, and a
+client says in its hello which interface it has.  From then on the server
+shows it the games that have a build for it, lets it into the rooms of
+those only (status 8 otherwise), and sends that build when it asks for the
+game's file.  The Vapor Client starts games; they are built for the
+interface it is itself built for.
+
+An interface's id is five characters, capital letters and digits, made to
+be recognised: a name, and at the end a character that counts the variants
+of one kind (another address, a clone with quirks of its own), `SWFT0` to
+`SWFTZ`.  The registry:
+
+| Id | |
+|---|---|
+| `UCI64` | the Ultimate Command Interface: C64 Ultimate, Ultimate 64, 1541 Ultimate |
+| `CALY1` | the Calypso of a Commander X16 |
+| `ZIMD1` | a ZiModem serial card in a Commander X16, at IO4 (`$9F80`) |
+
+More as drivers appear (`WIC64`, `SWFT0` ...).  An id the server does not
+know is not an error: there is just no game with a build for it yet.
 
 ## Accounts
 

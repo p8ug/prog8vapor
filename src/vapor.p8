@@ -40,6 +40,7 @@
 %import socket_platform
 %import restart
 %import vapor_platform
+%import vapor_interface
 
 vapor {
     %option ignore_unused
@@ -267,6 +268,7 @@ vapor {
         put(vapor_platform.rows())
         puts(game)
         puts(client)
+        putn(&vapor_interface.id, 5)    ; the network interface this build is for
         if not end()
             return false
         if not wait_for(T_HELLO) {

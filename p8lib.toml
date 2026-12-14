@@ -4,7 +4,7 @@ description = "The Vapor API: what a game needs to play on a Vapor server."
 license = "MIT"
 docs = ["README.md", "docs/PROTOCOL.md"]
 prog8 = "14"             # the oldest version of the language this is written for
-replaceable = ["vapor_platform"]
+replaceable = ["vapor_platform", "vapor_interface"]
 
 [targets]
 c64    = ["src/c64"]
