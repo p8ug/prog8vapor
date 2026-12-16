@@ -1,6 +1,6 @@
 ;
-; vapor on the Commander X16 (the Calypso, or ZiModem with the program's
-; own socket_platform.p8)
+; vapor on the Commander X16 (the Calypso, or the ZiModem card through
+; NETZI.BIN)
 ;
 %import syslib
 

@@ -256,7 +256,7 @@ with them for 30 seconds is closed with `E`.
 
 A machine reaches the network through one of several pieces of hardware,
 and a program is built for one of them: the same game is a different file
-for an X16 with a Calypso and for one with a ZiModem card.  So a game is
+for each driver it is built on.  So a game is
 registered with a build for each machine and interface it supports, and a
 client says in its hello which interface it has.  From then on the server
 shows it the games that have a build for it, lets it into the rooms of
@@ -272,8 +272,8 @@ of one kind (another address, a clone with quirks of its own), `SWFT0` to
 | Id | |
 |---|---|
 | `UCI64` | the Ultimate Command Interface: C64 Ultimate, Ultimate 64, 1541 Ultimate |
-| `CALY1` | the Calypso of a Commander X16 |
-| `ZIMD1` | a ZiModem serial card in a Commander X16, at IO4 (`$9F80`) |
+| `CALY1` | the Calypso's network calls (`NET.BIN`) on a Commander X16: the Calypso, or with `NETZI.BIN` the ZiModem serial card |
+| `ZIMD1` | a build on the ZiModem driver itself, for the serial card of a Commander X16 at IO4 (`$9F80`); not needed where `NETZI.BIN` is |
 
 More as drivers appear (`WIC64`, `SWFT0` ...).  An id the server does not
 know is not an error: there is just no game with a build for it yet.

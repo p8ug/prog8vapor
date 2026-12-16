@@ -16,13 +16,22 @@ for any one of them.)
 
 ```
 p8lib install                    # in the repository's root: the libraries
-make SERVER=vapor.example.org    # build/vaporc64.prg, vaporcx16.prg (Calypso), vaporcx16zi.prg (ZiModem)
-make disk                        # build/vapor.d64, and build/x16/VAPOR, build/x16zi/VAPOR
+make SERVER=vapor.example.org    # build/vaporc64.prg, build/vaporcx16.prg
+make disk                        # build/vapor.d64, and build/x16/VAPOR
 ```
 
 `SERVER` and `PORT` (8665) are the server the program connects to.
-`ZIBASE` is where the X16's ZiModem card is (`$9F80`; 0: the driver looks
-for it, which takes seconds).
+
+The X16 program is one file for both of its network cards.  It is built
+on the socket library's Calypso driver, which loads the network code into
+a RAM bank when the program starts: the Calypso's own `NET.BIN`, or
+`NETZI.BIN`, the same calls for the ZiModem serial / WiFi card.  An X16
+with only the ZiModem card needs `NETZI.BIN` in the SD card's root
+directory (built in the
+[socket library](https://github.com/p8ug/prog8socket), `docs/netzi.md`).
+One with both cards uses the Calypso unless `NET.CFG` in the root
+directory names `NETZI.BIN`; that file is the machine owner's choice for
+every program.
 
 ## What it does
 
@@ -91,7 +100,7 @@ the C64 it is 26 KB.
 It is built with `p8c` only (uilib uses modules that `prog8c` lacks), and
 with `src/uilib_features.p8`: keys from the KERNAL, so that a test's
 control agent can type them.  `src/socket_features.p8` trims the socket
-library: no UDP, no long reads, and two connections on the ZiModem card.
+library: no UDP, no long reads.
 
 ## For a lobby client: `vapor_lobby`
 

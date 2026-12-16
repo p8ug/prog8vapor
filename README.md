@@ -54,13 +54,16 @@ main {
 ## One build for each network interface
 
 A program is built for one network interface: the socket library has a
-driver for each (UCI on the C64; Calypso or ZiModem on the X16), picked
-by the `socket_platform.p8` that comes first in `-srcdirs`.  The API says
-in its hello which one the build is for, with the id that
-`vapor_interface.p8` has: `UCI64` and `CALY1` are the ones in `src/c64`
-and `src/cx16`.  A build for another interface puts its own
-`vapor_interface.p8` beside its `socket_platform.p8` (the Vapor Client's
-ZiModem build has both in `client/src/cx16zi`).  The server offers a
+driver for each (UCI on the C64, Calypso on the X16), picked by the
+`socket_platform.p8` that comes first in `-srcdirs`.  The API says in its
+hello which one the build is for, with the id that `vapor_interface.p8`
+has: `UCI64` and `CALY1` are the ones in `src/c64` and `src/cx16`.
+`CALY1` is the Calypso's network calls (`NET.BIN`), whichever card is
+behind them: with `NETZI.BIN` the same build runs on the X16's ZiModem
+serial card, so the X16 needs one build only.  A build for another
+interface (the socket library's own ZiModem driver would be `ZIMD1`)
+puts its own `vapor_interface.p8` beside its `socket_platform.p8`, in a
+directory that comes before the library's.  The server offers a
 player the games that are registered with a build for the interface the
 player's Vapor Client has, and that is the build the Vapor Client starts
 (`docs/PROTOCOL.md`, "Network interfaces").

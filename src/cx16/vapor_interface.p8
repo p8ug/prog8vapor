@@ -1,5 +1,6 @@
 ;
-; The network interface this build is for: the Calypso.
+; The network interface this build is for: the Calypso's network calls
+; (NET.BIN, or NETZI.BIN for the ZiModem card).
 ; Its id goes into the hello, so that the server offers the games that
 ; have a build for it (docs/PROTOCOL.md, "Network interfaces").
 ;
