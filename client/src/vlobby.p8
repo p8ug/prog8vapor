@@ -51,11 +51,26 @@ main {
     ; its name and version, as it says hello: the server compares them with
     ; the Vapor Client it has to download ("version" in its games.json), so
     ; the number goes up with every release
-    str version = "vapor 0.2"
+    str version = "vapor 0.3"
     str program = "vapor"           ; the file it is on the disk
     str oldfile = "vapor.old"       ; and the one it was before an update
 
-    uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
+    ; The colours, on a black screen: light blue for the frames and the bar
+    ; at the top, cyan for what is pointed at (the keys' names, the prompt,
+    ; the chosen entry of a list that does not have the keys), light grey
+    ; for what is read.  In the log a line's first character says what it
+    ; is, and gives it its colour: see log_tint().
+    const ubyte C_FRAME = uilib.COLOR_LIGHT_BLUE
+    const ubyte C_TEXT = uilib.COLOR_LIGHT_GRAY
+    const ubyte C_POINT = uilib.COLOR_CYAN
+    const ubyte C_TYPED = uilib.COLOR_WHITE
+    const ubyte C_DIM = uilib.COLOR_GRAY
+    const ubyte C_NOTICE = uilib.COLOR_YELLOW
+    const ubyte C_WRONG = uilib.COLOR_PINK
+    const ubyte C_ON = uilib.COLOR_GREEN
+    const ubyte C_OFF = uilib.COLOR_RED
+    uilib.Style style = [uilib.NULL, C_TEXT, C_POINT, uilib.COLOR_DARK_GRAY, uilib.NULL]
+    uilib.Style frame = [uilib.NULL, C_FRAME, C_POINT, uilib.COLOR_DARK_GRAY, uilib.NULL]
 
     ; The list is a menu, and what it shows is the view: the games; a
     ; game's page (what to do with it); a game's open rooms; the room the
@@ -142,10 +157,22 @@ main {
     ubyte[80] message
     ubyte length
 
-    sub start() {
+    sub screen_on() {
+        ; -- the screen as this program has it
         uilib.init()
+        client_platform.colors(true)
         txt.lowercase()
         txt.cls()
+    }
+
+    sub screen_off() {
+        ; -- and as it was, for whatever comes next
+        uilib.done()
+        client_platform.colors(false)
+    }
+
+    sub start() {
+        screen_on()
         layout()
         vapor.hello_flags = 1
         connect()
@@ -153,7 +180,7 @@ main {
         client_agent.stop()
         vapor.bye()
         socket.close_all()
-        uilib.done()
+        screen_off()
         txt.cls()
         ; With stop still down BASIC would say BREAK in the line it was started
         ; from.  On the C64 the key is asked for in the KERNAL's own cell: Prog8
@@ -183,38 +210,110 @@ main {
         if w >= 60 {
             ; side by side: the list on the left, the log on the right
             list.col = 0
-            list.row = 0
+            list.row = 1
             list.width = max(w / 3, 19)     ; a name, a state, the frame
-            list.height = h - 3
+            list.height = h - 4
             log_view.col = list.width
-            log_view.row = 0
+            log_view.row = 1
             log_view.width = w - list.width
-            log_view.height = h - 3
+            log_view.height = h - 4
         } else {
             ; a narrow screen: the list above, six of its lines, and the log
             ; below it with the screen's whole width for its texts
             list.col = 0
-            list.row = 0
+            list.row = 1
             list.width = w
             list.height = LIST_ROWS
             log_view.col = 0
-            log_view.row = LIST_ROWS
+            log_view.row = 1 + LIST_ROWS
             log_view.width = w
-            log_view.height = h - 3 - LIST_ROWS
+            log_view.height = h - 4 - LIST_ROWS
         }
-        uilib.fill(0, h - 3, w, uilib.SPACE, style.color, false)
-        uilib.put(0, h - 3, uilib.screen_char('>'), style.color)
+        bar()
+        uilib.fill(0, h - 3, w, uilib.SPACE, C_TYPED, false)
+        uilib.put(0, h - 3, uilib.screen_char('>'), C_POINT)
         line_field.col = 2
         line_field.row = h - 3
         line_field.width = w - 3
-        line_field.color = style.color
-        uilib.fill(0, h - 2, w, uilib.SPACE, style.color, false)
-        uilib.draw_text(0, h - 2, "return: choose  left: back  tab: next", w, style.color, false)
-        uilib.fill(0, h - 1, w, uilib.SPACE, style.color, false)
-        uilib.draw_text(0, h - 1, "f1: connect  stop, twice: leave vapor", w, style.color, false)
-        void uilib.list_open(&&list, &&style, false)
-        void uilib.textview_open(&&log_view, &&style, true, false)
+        line_field.color = C_TYPED
+        hint(h - 2, "_return_ choose  _left_ back  _tab_ next")
+        hint(h - 1, "_f1_ connect  _stop_ twice: leave vapor")
+        void uilib.list_open(&&list, &&frame, false)
+        void uilib.textview_open(&&log_view, &&frame, true, false)
+        log_tint()
         focus_draw(true)
+    }
+
+    sub bar() {
+        ; -- the top line: the program, and on the right who the player is
+        ;    and whether the server is there (a green or a red square)
+        ubyte w = uilib.screen_width
+        uilib.fill(0, 0, w, uilib.SPACE, C_FRAME, true)
+        uilib.draw_text(1, 0, &version, 12, C_FRAME, true)
+        if online {
+            ubyte wide = strings.length(&vapor.player)
+            if wide + 18 < w
+                uilib.draw_text(w - 3 - wide, 0, &vapor.player, wide, C_FRAME, true)
+            uilib.put_rev(w - 2, 0, uilib.SPACE, C_ON, true)
+        } else {
+            if w >= 34
+                uilib.draw_text(w - 10, 0, "offline", 7, C_FRAME, true)
+            uilib.put_rev(w - 2, 0, uilib.SPACE, C_OFF, true)
+        }
+    }
+
+    sub hint(ubyte row, ^^ubyte text) {
+        ; -- a line of the keys at the bottom: what is between two '_' is a
+        ;    key's name, and stands out
+        ubyte col = 0
+        ubyte color = C_DIM
+        ubyte i = 0
+        uilib.fill(0, row, uilib.screen_width, uilib.SPACE, C_DIM, false)
+        while text[i] != 0 {
+            if text[i] == '_' {
+                if color == C_DIM
+                    color = C_POINT
+                else
+                    color = C_DIM
+            } else {
+                uilib.put(col, row, uilib.screen_char(text[i]), color)
+                col++
+            }
+            i++
+        }
+    }
+
+    sub log_tint() {
+        ; -- the log's lines in their colours, after uilib drew them in one.
+        ;    A line's first character says what it is: '*' a notice of the
+        ;    server's, '<' a line of chat (the name up to '>' stands out),
+        ;    '!' something that went wrong, a space a detail of the line
+        ;    above it.  Everything else is what the program itself says.
+        ubyte inner = log_view.width - 2
+        ubyte col = log_view.col + 1
+        ubyte row
+        for row in log_view.row + 1 to log_view.row + log_view.height - 2 {
+            ubyte first = client_platform.cell(col, row)
+            ubyte color = C_TEXT
+            if first == uilib.screen_char('*')
+                color = C_NOTICE
+            else if first == uilib.screen_char('!')
+                color = C_WRONG
+            else if first == uilib.SPACE
+                color = C_DIM
+            else if first == uilib.screen_char('<') {
+                ; the name, as far as its '>'
+                ubyte name = 1
+                while name < inner and client_platform.cell(col + name, row) != uilib.screen_char('>')
+                    name++
+                if name < inner {
+                    client_platform.ink(col, row, name + 1, C_POINT)
+                    client_platform.ink(col + name + 1, row, inner - name - 1, C_TYPED)
+                    continue
+                }
+            }
+            client_platform.ink(col, row, inner, color)
+        }
     }
 
     ; ------------------------------------------------------------------
@@ -226,6 +325,7 @@ main {
         ; -- try, and say what came of it
         if login() {
             online = true
+            bar()
             wait = 2
             in_room = false
             view = VIEW_GAMES
@@ -263,8 +363,9 @@ main {
         list.count = 1
         list.selected = 0
         list.top = 0
-        void uilib.list_open(&&list, &&style, false)
+        void uilib.list_open(&&list, &&frame, false)
         uilib.list_draw(&&list, &&style, focus == FOCUS_LIST)
+        bar()
         waiting = wait != 0
         since = cbm.RDTIM16()
         if waiting {
@@ -369,7 +470,10 @@ main {
             ubyte step = uilib.STEP_UNUSED
             when focus {
                 FOCUS_LIST -> step = uilib.list_step(&&list, &&style, key)
-                FOCUS_LOG -> step = uilib.textview_step(&&log_view, &&style, key)
+                FOCUS_LOG -> {
+                    step = uilib.textview_step(&&log_view, &&style, key)
+                    log_tint()
+                }
                 FOCUS_LINE -> step = uilib.input_step(&&line_field, key)
             }
             when step {
@@ -555,7 +659,11 @@ main {
             vapor_lobby.say(vapor_lobby.ROOM, "", line)
         else
             vapor_lobby.say(vapor_lobby.LOBBY, "", line)
-        say2("me: ", line)
+        begin("<")
+        add(&vapor.player)
+        add("> ")
+        add(line)
+        end()
     }
 
     sub room_game_at() -> ubyte {
@@ -692,7 +800,7 @@ main {
         mark[2] = $50
         mark[3] = $44
         client_agent.stop()
-        uilib.done()
+        screen_off()
         void vapor_lobby.start_offline(program, program)
         mark[0] = 0
         failed_start()
@@ -858,16 +966,14 @@ main {
             return
         say2("loading ", name)
         client_agent.stop()
-        uilib.done()
+        screen_off()
         void vapor_lobby.start_offline(name, "vapor")
         failed_start()
     }
 
     sub failed_start() {
         ; -- still here: the game was not loaded, and the connection is closed
-        uilib.init()
-        txt.lowercase()
-        txt.cls()
+        screen_on()
         layout()
         status("it could not be started")
         wait = 2
@@ -886,12 +992,10 @@ main {
             return
         say2("loading ", &vapor.room_game)
         client_agent.stop()
-        uilib.done()
+        screen_off()
         void vapor_lobby.start_game(&vapor.room_game, "vapor")
         ; still here: that failed, and the connection is closed
-        uilib.init()
-        txt.lowercase()
-        txt.cls()
+        screen_on()
         layout()
         status("the game could not be started")
         wait = 2
@@ -962,7 +1066,13 @@ main {
                         if vapor_lobby.channel == vapor_lobby.NOTICE
                             say2("* ", vapor_lobby.text)
                         else
-                            say3(vapor_lobby.name, ": ", vapor_lobby.text)
+                            {
+                            begin("<")
+                            add(vapor_lobby.name)
+                            add("> ")
+                            add(vapor_lobby.text)
+                            end()
+                        }
                     }
                 }
                 vapor.T_LOGIN -> {
@@ -970,6 +1080,7 @@ main {
                         say2("this device is claimed: you are ", &vapor.player)
                     else
                         say2("you are ", &vapor.player)
+                    bar()
                 }
                 vapor_lobby.T_PAIR -> {
                     if vapor_lobby.pair_code() {
@@ -1063,7 +1174,7 @@ main {
         list.count = count
         list.selected = 0
         list.top = 0
-        void uilib.list_open(&&list, &&style, false)
+        void uilib.list_open(&&list, &&frame, false)
         uilib.list_draw(&&list, &&style, focus == FOCUS_LIST)
     }
 
@@ -1246,6 +1357,7 @@ main {
             uilib.textview_add(&&log_view, &&style, &piece)
             at += count
         }
+        log_tint()
     }
 
     sub say(^^ubyte text) {
@@ -1267,8 +1379,9 @@ main {
     }
 
     sub status(^^ubyte text) {
-        ; -- with vapor's status
-        begin(text)
+        ; -- with vapor's status: something went wrong
+        begin("! ")
+        add(text)
         add(": status ")
         number(vapor.status)
         end()

@@ -41,6 +41,15 @@ screen: a list, a log, and a line for chat and commands (`/name x`).  On a
 screen of 40 columns the list is above, six lines of it, and the log below
 with the whole width; on a wider one they are side by side.
 
+The screen is black while it runs (the colours it found are put back
+when it ends or starts a game), with a bar at the top: the program and
+its version, the player's name, and a square that is green when the
+server is there and red when it is not.  The log's lines have colours by
+what they are: a notice of the server's yellow, a line of chat with its
+name in cyan (`<name> text`), something that went wrong pink (`! ...`),
+a detail of the line above it grey.  The keys' names in the two lines at
+the bottom are cyan.
+
 The list is a menu, and everything but typing can be done with it:
 
 - **The games** this machine and its network interface have a build of.
@@ -77,7 +86,7 @@ a download that breaks leaves the game on the disk as it was.  Which
 versions the disk got is kept in `vapor.idx`.  The program does nothing
 else while a file comes.
 
-**Updating itself.**  The program says hello as `vapor 0.2` (`version` in
+**Updating itself.**  The program says hello as `vapor 0.3` (`version` in
 `src/vlobby.p8`: the number goes up with every release).  A server that
 has a newer Vapor Client for this machine and interface says so in its
 hello, and the list of games then ends with *update vapor*.  That

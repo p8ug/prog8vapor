@@ -1,6 +1,8 @@
 ;
 ; The Vapor Client on the Commander X16: what differs from the other machines.
 ;
+%import textio
+
 client_platform {
     %option ignore_unused
 
@@ -25,5 +27,29 @@ client_platform {
         if low & %10010000 != 0 or high & %10000000 != 0
             found |= 16
         return found
+    }
+
+    ; The screen's colours: a black background while the program runs, and
+    ; the machine's own (white on blue) when it ends or starts a game.
+    sub colors(bool on) {
+        if on
+            txt.color2(1, 0)
+        else
+            txt.color2(1, 6)
+    }
+
+    sub cell(ubyte col, ubyte row) -> ubyte {
+        ; -- the screen code at a place
+        return txt.getchr(col, row)
+    }
+
+    sub ink(ubyte col, ubyte row, ubyte count, ubyte color) {
+        ; -- another colour for count cells of a row; what they show, and
+        ;    their background, stay
+        while count != 0 {
+            txt.setclr(col, row, (txt.getclr(col, row) & $f0) | color)
+            col++
+            count--
+        }
     }
 }
