@@ -6,12 +6,12 @@
       "requested": {}
     },
     "socket": {
-      "commit": "343fb4da84e5324009b7fdf3a9227da039c120db",
+      "commit": "4e1191499fc90b5f4972e9af605d7d33244fface",
       "git": "https://github.com/p8ug/prog8socket",
       "requested": {}
     },
     "uilib": {
-      "commit": "530412cbc2f9c9b63e22673f3893aa3d324a0f73",
+      "commit": "b79b75de9674eb143ee23d040e764d4a2ddbb3e3",
       "git": "https://github.com/p8ug/prog8uilib",
       "requested": {}
     }
