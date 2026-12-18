@@ -52,4 +52,9 @@ client_platform {
             count--
         }
     }
+
+    ; vapor.conf, as it is opened to read and to write: the card's files
+    ; have no types
+    str conf_read = "vapor.conf"
+    str conf_write = "vapor.conf"
 }

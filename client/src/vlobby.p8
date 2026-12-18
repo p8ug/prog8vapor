@@ -24,8 +24,8 @@
 ;   /pair       a pairing code, to claim this device on the web page
 ;
 ; At its first start it is a guest, and it keeps the device's credentials
-; in the file "vapor.key" on the disk it was loaded from: from then on it
-; is that player.  /pair shows a code for the server's web page, where the
+; in the file "vapor.conf" on the disk it was loaded from, which also names
+; the server: from then on it is that player.  /pair shows a code for the server's web page, where the
 ; player claims the device under a name and a password.
 ; Started again by a game (the restart record), it logs in with the
 ; ticket that the game left, and is in the room again.
@@ -51,7 +51,7 @@ main {
     ; its name and version, as it says hello: the server compares them with
     ; the Vapor Client it has to download ("version" in its games.json), so
     ; the number goes up with every release
-    str version = "vapor 0.3"
+    str version = "vapor 0.4"
     str program = "vapor"           ; the file it is on the disk
     str oldfile = "vapor.old"       ; and the one it was before an update
 
@@ -136,9 +136,16 @@ main {
     const ubyte FOCUS_LINE = 2
     ubyte focus = FOCUS_LIST
 
-    ; the device's id and secret, as the server gave them
-    str keyfile = "vapor.key"
+    ; What the program keeps on the disk, beside itself: a text file of
+    ; lines "name=value", which a player may edit.
+    ;   server=host:port    the server (make's SERVER and PORT without it)
+    ;   key=40 hex digits   the device's id and secret, as the server gave them
+    str conffile = "vapor.conf"     ; a text file: client_platform has the names it is opened by
+    str keyfile = "vapor.key"       ; where the key was before there was vapor.conf
     ubyte[20] key
+    ubyte[48] server
+    uword port
+    ubyte[160] conf                 ; the file, as it was read
 
     bool running = true
     bool net_ready                  ; the network hardware is found
@@ -409,17 +416,13 @@ main {
                 return false
             }
         }
-        say2("connecting to ", cfg.server)
-        if not vapor.open(cfg.server, cfg.port, "", version) {
+        conf_load()
+        say2("connecting to ", &server)
+        if not vapor.open(&server, port, "", version) {
             status("no connection")
             return false
         }
         ; as the player this device is, if the disk has its credentials
-        if not looked_for_key {
-            looked_for_key = true
-            diskio.drivenumber = restart_platform.device()
-            known = diskio.load(keyfile, &key) == &key + len(key)
-        }
         if known {
             if vapor.login_device(&key) {
                 say2("connected: you are ", &vapor.player)
@@ -442,12 +445,149 @@ main {
         ubyte i
         for i in 0 to len(key) - 1
             key[i] = vapor.credentials[i]
-        if known
-            diskio.delete(keyfile)
         known = true
-        if not diskio.save(keyfile, &key, len(key))
-            say("the disk did not take vapor.key")
+        conf_save()
         return true
+    }
+
+    ; ------------------------------------------------------------------
+    ; vapor.conf
+
+    sub conf_load() {
+        ; -- once: the server and the key from vapor.conf.  Without the
+        ;    file: the server this program was built for, and the key of
+        ;    a vapor.key from before, which then goes into a vapor.conf.
+        if looked_for_key
+            return
+        looked_for_key = true
+        copy(&server, cfg.server, len(server) - 1)
+        port = cfg.port
+        known = false
+        diskio.drivenumber = restart_platform.device()
+        if diskio.f_open(client_platform.conf_read) {
+            uword count = diskio.f_read(&conf, len(conf) - 1)
+            diskio.f_close()
+            conf[count] = 0
+            ubyte at = 0
+            while conf[at] != 0 {
+                if conf_is(at, "server=")
+                    conf_server(at + 7)
+                else if conf_is(at, "key=")
+                    known = conf_key(at + 4)
+                ; to the next line: after a return, a line feed, or both
+                while conf[at] != 0 and conf[at] != 13 and conf[at] != 10
+                    at++
+                while conf[at] == 13 or conf[at] == 10
+                    at++
+            }
+            return
+        }
+        if read_file(keyfile, &key, len(key)) {
+            known = true
+            if conf_save()
+                diskio.delete(keyfile)
+        }
+    }
+
+    sub conf_is(ubyte at, ^^ubyte name) -> bool {
+        ; -- does the line at this place begin with the name?  Letters
+        ;    count as the same in either case, and in PETSCII or ASCII.
+        ubyte i = 0
+        while name[i] != 0 {
+            if conf[at + i] & $5f != name[i] & $5f
+                return false
+            i++
+        }
+        return true
+    }
+
+    sub conf_server(ubyte at) {
+        ; -- "host" or "host:port"
+        ubyte i = 0
+        while conf[at] > ' ' and conf[at] != ':' and i < len(server) - 1 {
+            ; a letter as this machine's texts have it, whether the file
+            ; was typed here or comes from a machine with ASCII
+            ubyte ch = conf[at]
+            if ch >= $61 and ch <= $7a
+                ch -= $20
+            else if ch >= $c1 and ch <= $da
+                ch -= $80
+            server[i] = ch
+            i++
+            at++
+        }
+        if i == 0
+            return              ; none: the one it was built for
+        server[i] = 0
+        if conf[at] == ':' {
+            uword value = 0
+            at++
+            while conf[at] >= '0' and conf[at] <= '9' {
+                value = value * 10 + (conf[at] - '0')
+                at++
+            }
+            if value != 0
+                port = value
+        }
+    }
+
+    sub conf_key(ubyte at) -> bool {
+        ; -- 40 hex digits; false for anything else
+        ubyte i
+        for i in 0 to len(key) - 1 {
+            ubyte high = conf_digit(conf[at])
+            ubyte low = conf_digit(conf[at + 1])
+            if high > 15 or low > 15
+                return false
+            key[i] = (high << 4) | low
+            at += 2
+        }
+        return true
+    }
+
+    sub conf_digit(ubyte ch) -> ubyte {
+        ; -- a hex digit's value; 255 for what is none
+        if ch >= '0' and ch <= '9'
+            return ch - '0'
+        ch &= $5f               ; a letter, whatever its case and character set
+        if ch >= $41 and ch <= $46
+            return ch - $41 + 10
+        return 255
+    }
+
+    sub conf_save() -> bool {
+        ; -- the file again, with what is known now
+        str digits = "0123456789abcdef"
+        diskio.drivenumber = restart_platform.device()
+        diskio.delete(conffile)
+        bool good = diskio.f_open_w(client_platform.conf_write)
+        if good {
+            begin("server=")
+            add(&server)
+            add(":")
+            number(port)
+            good = conf_line()
+            if good and known {
+                begin("key=")
+                ubyte i
+                for i in 0 to len(key) - 1 {
+                    message[length] = digits[key[i] >> 4]
+                    message[length + 1] = digits[key[i] & 15]
+                    length += 2
+                }
+                good = conf_line()
+            }
+            diskio.f_close_w()
+        }
+        if not good
+            say("! the disk did not take vapor.conf")
+        return good
+    }
+
+    sub conf_line() -> bool {
+        ; -- what begin() and add() made, as a line of the file
+        message[length] = 13
+        return diskio.f_write(&message, length + 1)
     }
 
     sub loop() {
@@ -713,7 +853,7 @@ main {
             return
         index_read = true
         diskio.drivenumber = restart_platform.device()
-        if diskio.load(indexfile, &index) != &index + len(index)
+        if not read_file(indexfile, &index, len(index))
             sys.memset(&index, len(index), 0)
     }
 
@@ -922,6 +1062,21 @@ main {
             if vapor.state == vapor.OFF
                 offline()
         }
+        return good
+    }
+
+    sub read_file(^^ubyte name, ^^ubyte target, uword size) -> bool {
+        ; -- a file that diskio.save() wrote (an address of two bytes in
+        ;    front), of exactly this size, into memory.  Not with
+        ;    diskio.load(): on an X16 with a Calypso that wrote over a
+        ;    few hundred bytes behind the end of a short file.
+        ubyte[2] address
+        if not diskio.f_open(name)
+            return false
+        bool good = diskio.f_read(&address, 2) == 2
+        if good
+            good = diskio.f_read(target, size) == size
+        diskio.f_close()
         return good
     }
 

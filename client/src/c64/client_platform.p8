@@ -44,4 +44,10 @@ client_platform {
             count--
         }
     }
+
+    ; vapor.conf is a text file, and so a SEQ file: a drive takes a file
+    ; that is opened as a program's (which diskio does) for one, unless
+    ; the name says otherwise
+    str conf_read = "vapor.conf,s,r"
+    str conf_write = "vapor.conf,s,w"
 }

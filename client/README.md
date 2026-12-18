@@ -20,7 +20,8 @@ make SERVER=vapor.example.org    # build/vaporc64.prg, build/vaporcx16.prg
 make disk                        # build/vapor.d64, and build/x16/VAPOR
 ```
 
-`SERVER` and `PORT` (8665) are the server the program connects to.
+`SERVER` and `PORT` (8665) are the server the program connects to when
+the disk has no `vapor.conf` that names another (see below).
 
 The X16 program is one file for both of its network cards.  It is built
 on the socket library's Calypso driver, which loads the network code into
@@ -86,7 +87,7 @@ a download that breaks leaves the game on the disk as it was.  Which
 versions the disk got is kept in `vapor.idx`.  The program does nothing
 else while a file comes.
 
-**Updating itself.**  The program says hello as `vapor 0.3` (`version` in
+**Updating itself.**  The program says hello as `vapor 0.4` (`version` in
 `src/vlobby.p8`: the number goes up with every release).  A server that
 has a newer Vapor Client for this machine and interface says so in its
 hello, and the list of games then ends with *update vapor*.  That
@@ -97,10 +98,28 @@ there to be loaded by hand.  A server may also say that this program is
 too old for it: then the update starts by itself after the login (once: if
 the new one is told the same, it says so and waits).
 
-The server's address is built into the program (`make SERVER=...`), so a
-server hands out Vapor Clients that were built for it
 (`docs/PROTOCOL.md`, "Updating a client program", and the server's
-README for how one is registered).
+README for how one is registered.)
+
+**`vapor.conf`** is what the program keeps on the disk, beside itself: a
+text file of lines `name=value` (a SEQ file on a Commodore drive), which
+it writes at its first start and which a player may edit, on the machine
+or on a PC: upper or lower case, PETSCII or ASCII, lines that end with a
+return or a line feed.
+
+```
+server=vapor.example.org:8665
+key=0123456789abcdef0123456789abcdef01234567
+```
+
+`server` is the server, with its port if that is not 8665; without the
+line it is the one the program was built for (`make SERVER=...`), which
+is also what the first start writes there.  So a program that a server
+hands out as an update goes on talking to the server the disk names.
+`key` is the device's id and secret, as the server gave them: with it
+the program is the same player at every start.  A line it does not know
+is not kept when it writes the file again.  A `vapor.key` from an older
+Vapor Client is taken into the file once, and deleted.
 
 It stays running whatever the connection does.  Without one it tries
 again by itself, after 2 seconds and then after twice as long each time
@@ -113,7 +132,7 @@ The program owns the loop: `uilib.pollkey()` gives a key or nothing, and
 between keys it takes up to four records from `vapor.poll()`.
 
 At its first start it is a guest, and keeps the device's credentials in
-the file `vapor.key` on the disk it was loaded from; from then on it is
+`vapor.conf` on the disk it was loaded from; from then on it is
 that player.  `/pair` shows a pairing code for the server's web page
 (port 8680), where the player claims the device under a name and a
 password.
