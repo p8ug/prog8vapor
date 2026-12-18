@@ -87,7 +87,30 @@ a download that breaks leaves the game on the disk as it was.  Which
 versions the disk got is kept in `vapor.idx`.  The program does nothing
 else while a file comes.
 
-**Updating itself.**  The program says hello as `vapor 0.4` (`version` in
+**Where the games are.**  On a drive with directories (the X16's card,
+a C64 Ultimate's SoftIEC drive) each game has a directory of its own:
+
+```
+vapor  vapor.conf  vapor.old        the root: this program and what is its own
+vpr/vapor.idx                       the versions that were downloaded
+vpr/snowfire/snowfire  ...          a game's files, and what the game writes
+```
+
+The program makes `vpr` at its start, and a game's directory at its
+download.  It works in the root and changes into a directory only while
+it needs a file there, one level with each command (`cd:vpr`,
+`cd:snowfire`, and `cd//` back): that is what both drives take.  A game
+is started from inside its directory, so it finds its files by their bare
+names, and two games may each have a file of the same name.  The restart
+record names this program as `//:vapor`, the file in the root from any
+directory; so it must be in the root.  On a drive without directories (a
+1541) everything is side by side, as before 0.5.
+
+Games that an older Vapor Client downloaded to the root are not moved:
+their pages offer *download* again, and the files in the root can be
+deleted.
+
+**Updating itself.**  The program says hello as `vapor 0.5` (`version` in
 `src/vlobby.p8`: the number goes up with every release).  A server that
 has a newer Vapor Client for this machine and interface says so in its
 hello, and the list of games then ends with *update vapor*.  That

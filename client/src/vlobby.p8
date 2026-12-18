@@ -51,9 +51,19 @@ main {
     ; its name and version, as it says hello: the server compares them with
     ; the Vapor Client it has to download ("version" in its games.json), so
     ; the number goes up with every release
-    str version = "vapor 0.4"
+    str version = "vapor 0.5"
     str program = "vapor"           ; the file it is on the disk
     str oldfile = "vapor.old"       ; and the one it was before an update
+    ; Where the games are.  A drive with directories: each game in one of
+    ; its own, vpr/<game>/, and the list of what was downloaded in vpr;
+    ; this program, its vapor.conf and the network's driver in the root.
+    ; A drive without (a 1541): all of it side by side, as before 0.5.
+    ; The program works in the root, and changes into a directory only
+    ; for as long as it needs a file there: see enter().
+    str home = "//:vapor"           ; this program from any directory; a 1541 reads it as "vapor"
+    str cd_root = "cd//"
+    str cd_lib = "cd:vpr"
+    bool dirs                       ; the drive has directories
 
     ; The colours, on a black screen: light blue for the frames and the bar
     ; at the top, cyan for what is pointed at (the keys' names, the prompt,
@@ -179,6 +189,7 @@ main {
     }
 
     sub start() {
+        storage()
         screen_on()
         layout()
         vapor.hello_flags = 1
@@ -836,13 +847,58 @@ main {
     }
 
     sub on_disk(^^ubyte name) -> bool {
+        ; -- is the game's program there?  True: and its directory is the
+        ;    current one, for it to be started from
+        if enter(name, false) and exists(name)
+            return true
+        leave()
+        say3("the game ", name, " is not on this disk")
+        return false
+    }
+
+    ; ------------------------------------------------------------------
+    ; directories
+
+    sub storage() {
+        ; -- at the start: to the root (a game that ended leaves the drive
+        ;    in its directory), and does the drive have directories?
         diskio.drivenumber = restart_platform.device()
-        if not diskio.f_open(name) {
-            say3("the game ", name, " is not on this disk")
-            return false
+        diskio.send_command(cd_root)
+        diskio.send_command("md:vpr")
+        diskio.send_command(cd_lib)
+        dirs = diskio.status_code() == 0
+        leave()
+    }
+
+    sub enter(^^ubyte name, bool make) -> bool {
+        ; -- into a game's directory (name 0: into vpr itself), from the
+        ;    root, one level with each command: that is what every drive
+        ;    takes.  make: the directory is made if it is not there.
+        ;    Without directories: nothing, and true.
+        ubyte[4 + vapor.NAME] command
+        command[0] = 'c'
+        command[1] = 'd'
+        command[2] = ':'
+        diskio.drivenumber = restart_platform.device()
+        if not dirs
+            return true
+        diskio.send_command(cd_lib)
+        if name != 0 {
+            copy(&command + 3, name, vapor.NAME - 1)
+            if make {
+                command[0] = 'm'
+                diskio.send_command(&command)
+                command[0] = 'c'
+            }
+            diskio.send_command(&command)
         }
-        diskio.f_close()
-        return true
+        return diskio.status_code() == 0
+    }
+
+    sub leave() {
+        ; -- back to the root
+        if dirs
+            diskio.send_command(cd_root)
     }
 
     ; ------------------------------------------------------------------
@@ -852,9 +908,10 @@ main {
         if index_read
             return
         index_read = true
-        diskio.drivenumber = restart_platform.device()
+        void enter(0, false)
         if not read_file(indexfile, &index, len(index))
             sys.memset(&index, len(index), 0)
+        leave()
     }
 
     sub index_find(^^ubyte name) -> ubyte {
@@ -888,23 +945,31 @@ main {
         copy(&index + at * ENTRY, name, vapor.NAME - 1)
         index[at * ENTRY + vapor.NAME] = lsb(version)
         index[at * ENTRY + vapor.NAME + 1] = msb(version)
-        diskio.drivenumber = restart_platform.device()
+        void enter(0, false)
         diskio.delete(indexfile)
         if not diskio.save(indexfile, &index, len(index))
             say("the disk did not take vapor.idx")
+        leave()
     }
 
     sub download(ubyte which) {
         ; -- all files of the game's build, then the note of its version
         ^^ubyte name = &game_names + (which as uword) * vapor.NAME
         ubyte part
+        if not enter(name, true) {
+            leave()
+            say("this disk cannot be written to")
+            return
+        }
         for part in 0 to game_files[which] - 1 {
             if not fetch(name, part) {
+                leave()
                 if online
                     say("the download failed")
                 return
             }
         }
+        leave()
         index_put(name, game_version[which])
         say2(name, " is on this disk")
         show_game(which)
@@ -941,7 +1006,7 @@ main {
         mark[3] = $44
         client_agent.stop()
         screen_off()
-        void vapor_lobby.start_offline(program, program)
+        void vapor_lobby.start_offline(program, home)
         mark[0] = 0
         failed_start()
     }
@@ -1122,12 +1187,13 @@ main {
         say2("loading ", name)
         client_agent.stop()
         screen_off()
-        void vapor_lobby.start_offline(name, "vapor")
+        void vapor_lobby.start_offline(name, home)
         failed_start()
     }
 
     sub failed_start() {
         ; -- still here: the game was not loaded, and the connection is closed
+        leave()
         screen_on()
         layout()
         status("it could not be started")
@@ -1148,8 +1214,9 @@ main {
         say2("loading ", &vapor.room_game)
         client_agent.stop()
         screen_off()
-        void vapor_lobby.start_game(&vapor.room_game, "vapor")
+        void vapor_lobby.start_game(&vapor.room_game, home)
         ; still here: that failed, and the connection is closed
+        leave()
         screen_on()
         layout()
         status("the game could not be started")
