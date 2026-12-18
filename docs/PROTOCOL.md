@@ -119,7 +119,7 @@ One table for `A`, `L` and `E`:
 | 7 | too many, too often |
 | 8 | not supported (a record type, a login method, a service) |
 | 9 | expired or wrong (a ticket, a pairing code, a device secret) |
-| 10 | another protocol version |
+| 10 | another protocol version, or a client program too old for this server (see [Updating a client program](#updating-a-client-program)) |
 | 11 | timed out |
 | 12 | the server is going down |
 | 13 | replaced: the account logged in on another connection |
@@ -141,7 +141,7 @@ First, once.
 | flags (1) | 1: send me chat (`M`) |
 | columns (1), rows (1) | of the screen |
 | game (str) | a game's name, or empty.  A client built into a game gives the game: its lists, its lobby chat and its scores are that game's only.  A game the server does not have: `E`, status 2 |
-| client (str) | the client program's name and version, for the server's log |
+| client (str) | the client program's name and version, as `vapor 0.2`: for the server's log, and for [updating it](#updating-a-client-program) |
 | interface (5) | the id of the network interface the program is built for, see [Network interfaces](#network-interfaces): five characters of ASCII, not a string (no 0 after it).  A hello may end before it: then the server knows the machine only |
 
 ### `L` login
@@ -198,7 +198,7 @@ again; the third failure closes the connection (`E`).
 
 | Type | Payload | |
 |---|---|---|
-| `H` hello | version (1), largest record (2), idle time in seconds (1), server (str) | The answer to `H`.  Another version: `E` with status 10 instead |
+| `H` hello | version (1), largest record (2), idle time in seconds (1), server (str), update (1), files (1) | The answer to `H`.  Another version: `E` with status 10 instead.  Update and files: of the client program itself, see [Updating a client program](#updating-a-client-program); a hello from an older server ends before them |
 | `K` key | kind (1), then by kind | Kind 0, credentials: device id (4), secret (16); the client keeps them (on disk).  Kind 1, a ticket: ticket (8), seconds it lasts (2), the server's IPv4 address (4) and port (2) to use it at |
 | `L` login | status (1), flags (1), name (str) | The answer to `L`, and again whenever the account changes (a new name, claimed on the web).  Flags: 1 the account is claimed; 2 a place in a room was kept and is taken again: `J` and the `W`s follow (in a login's answer only) |
 | `P` pair | seconds it lasts (2), code (str) | A pairing code to type into the web page |
@@ -511,6 +511,43 @@ start 0) over the whole file, and puts the file in its place only then.
 
 While a file is sent the client sends nothing; the server takes the bytes
 that leave as a sign of life.
+
+## Updating a client program
+
+A server can have newer builds of a client program, the Vapor Client
+above all, registered like a game's with the program's name and a version
+(`"client": true, "version": "0.3"` in `games.json`).  Such an entry is
+no game: it is in no list and has no rooms.
+
+The client's hello names the program and its version, `vapor 0.2`: the
+last word is the version, numbers with dots between them, and what is
+before it the name.  When the server has a build of that program for the
+client's machine and interface whose version is higher, its hello says so:
+
+| Update | |
+|---|---|
+| 0 | nothing newer here |
+| 1 | a newer build can be downloaded |
+| 2 | and this one is too old for this server (older than the entry's `"least"`): until it has logged in again as a newer one, every request but `F`, `I` and `Z` is answered with status 10 |
+
+Files: how many the newer build is.  The client downloads them with `F`,
+under the program's name, as it does a game's (number 0 is the program),
+puts them in its own place and starts the new program.  The Vapor Client
+keeps the program it was as `vapor.old`, so that a build that does not
+work is not the end of it.
+
+Versions are compared number by number: 0.10 is newer than 0.9.
+
+**What stays as it is.**  A client that is too old for everything else
+must still be able to fetch its replacement, from any later server.  So
+this much of the protocol is not changed in a way that an older client
+cannot follow, whatever else changes, also in a later version of the
+protocol: the records' form (type, length, payload); the client's `H` as
+far as the interface, and the server's `H` as far as update and files;
+`L` with methods 0 and 1, and its answers `K` (kind 0) and `L`; `F` with
+its answers `F`, `B` and `A`; `E`, `I` and `Z`.  A server that no longer
+speaks a client's version of the protocol answers its hello all the same,
+with update 2, and serves it that much.
 
 ## Idle time
 

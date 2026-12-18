@@ -84,6 +84,11 @@ vapor {
     const ubyte NO_TICKET = $82     ; no handoff record: started by hand
     const ubyte BAD       = $83     ; a record we cannot take
 
+    ; vapor.update: what the server's hello said of this program
+    const ubyte UPDATE_NONE   = 0
+    const ubyte UPDATE_THERE  = 1   ; the server has a newer one to download
+    const ubyte UPDATE_NEEDED = 2   ; and this one is too old for anything else there
+
     ; who a D record goes to, besides a slot
     const ubyte TO_OTHERS = $ff
     const ubyte TO_ALL    = $fe
@@ -133,6 +138,8 @@ vapor {
     ubyte[20] credentials           ; device id (4) and secret (16), after login_guest()
     bool have_ticket                ; one that is not used yet
     bool have_credentials           ; vapor.credentials are a device's
+    ubyte update                    ; the server's hello, of this program: 0, or UPDATE_THERE, UPDATE_NEEDED
+    ubyte update_files              ; and how many files the newer build is
 
     ; ---- the record poll() gave ----
     ubyte kind
@@ -274,6 +281,17 @@ vapor {
         if not wait_for(T_HELLO) {
             close()
             return false
+        }
+        ; the server's hello: version (1), largest record (2), idle time
+        ; (1), server (str), and at the end what it has of this program
+        update = UPDATE_NONE
+        update_files = 0
+        uword at = 4
+        while at < size and data[at] != 0
+            at++
+        if at + 2 < size {
+            update = data[at + 1]
+            update_files = data[at + 2]
         }
         state = GREETED
         return true

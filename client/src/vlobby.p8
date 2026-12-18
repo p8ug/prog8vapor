@@ -48,7 +48,12 @@ main {
     const ubyte GAMES = 8           ; the most it lists
     const ubyte WIDE = 26           ; a line of the list, with its 0
     const ubyte LIST_ROWS = 8       ; the list's height on a narrow screen, with its frame
-    str version = "vapor 0.1"
+    ; its name and version, as it says hello: the server compares them with
+    ; the Vapor Client it has to download ("version" in its games.json), so
+    ; the number goes up with every release
+    str version = "vapor 0.2"
+    str program = "vapor"           ; the file it is on the disk
+    str oldfile = "vapor.old"       ; and the one it was before an update
 
     uilib.Style style = [uilib.NULL, uilib.COLOR_LIGHT_GRAY, uilib.COLOR_RED, uilib.COLOR_DARK_GRAY, uilib.NULL]
 
@@ -84,7 +89,7 @@ main {
     ubyte[ROOMS * WIDE] room_lines
     ubyte room_count
     ubyte[vapor.MEMBERS * WIDE] member_lines
-    uword[vapor.MEMBERS + 4] @nosplit items
+    uword[vapor.MEMBERS + 4] @nosplit items     ; 12: the games (8) and "update vapor" fit too
     ubyte[vapor.MEMBERS + 4] actions    ; what Return on each of them does
     const ubyte DO_NOTHING = 0
     const ubyte DO_PLAY = 1         ; a quick match
@@ -126,6 +131,8 @@ main {
     bool tried_ticket               ; a game's handoff record was looked for
     bool looked_for_key
     bool known                      ; the disk has this device's credentials
+    bool keep_old                   ; fetch(): the file that is replaced stays, as vapor.old
+    bool updated                    ; this start is the one after an update of itself
     bool waiting                    ; for the next try at a connection
     ubyte wait = 2                  ; seconds until it; 0: only when asked (f1)
     ubyte waited                    ; the seconds of the wait that runs
@@ -223,6 +230,19 @@ main {
             in_room = false
             view = VIEW_GAMES
             game_count = 0
+            if vapor.update == vapor.UPDATE_NEEDED {
+                ; the server serves this one its newer self and nothing else
+                if updated {
+                    say("the server wants a newer vapor still:")
+                    say("that is its keeper's to put right")
+                } else {
+                    say("this vapor is too old for the server")
+                    self_update()
+                }
+                return
+            }
+            if vapor.update == vapor.UPDATE_THERE
+                say("there is a newer vapor: see the list")
             vapor_lobby.games(0, GAMES)
             if vapor.state >= vapor.ROOM
                 enter_room()
@@ -272,6 +292,13 @@ main {
         client_agent.start(true)     ; a test build's; nothing in an ordinary one
         if not tried_ticket {
             tried_ticket = true
+            ; started by the one before it, which had just downloaded it?
+            ^^ubyte mark = vapor_platform.handoff()
+            if mark[0] == $56 and mark[1] == $55 and mark[2] == $50 and mark[3] == $44 {
+                mark[0] = 0
+                updated = true
+                say("this is the new vapor")
+            }
             if vapor_lobby.back(version) {
                 say2("connected: back as ", &vapor.player)
                 return true
@@ -459,8 +486,10 @@ main {
             name = &vapor.room_game
         when view {
             VIEW_GAMES -> {
-                if game_count != 0
+                if list.selected < game_count
                     show_game(list.selected)
+                else if vapor.update != vapor.UPDATE_NONE and list.selected == list.count - 1
+                    self_update()
             }
             VIEW_GAME, VIEW_ROOM -> {
                 when actions[list.selected] {
@@ -633,6 +662,42 @@ main {
         show_game(which)
     }
 
+    sub self_update() {
+        ; -- the newer Vapor Client that the server has, in this one's
+        ;    place: its files as a game's, the program that runs kept as
+        ;    vapor.old, and the new one is loaded and started.
+        if in_room {
+            say("leave the room first")
+            return
+        }
+        say("getting the new vapor")
+        diskio.drivenumber = restart_platform.device()
+        diskio.delete(oldfile)          ; room for the new one
+        keep_old = true
+        ubyte part
+        for part in 0 to vapor.update_files - 1 {
+            if not fetch(program, part) {
+                keep_old = false
+                if online
+                    say("the update failed: this vapor stays")
+                return
+            }
+        }
+        keep_old = false
+        say("starting the new vapor")
+        ; a mark for the new one, where a game's ticket would be: "VUPD"
+        ^^ubyte mark = vapor_platform.handoff()
+        mark[0] = $56
+        mark[1] = $55
+        mark[2] = $50
+        mark[3] = $44
+        client_agent.stop()
+        uilib.done()
+        void vapor_lobby.start_offline(program, program)
+        mark[0] = 0
+        failed_start()
+    }
+
     sub fetch(^^ubyte name, ubyte part) -> bool {
         ; -- one file: into a file of another name first, and under its own
         ;    only when all of it came and its CRC is right.  The program
@@ -728,6 +793,12 @@ main {
             good = false
         }
         if good {
+            if keep_old and part == 0 {
+                ; the program that runs: not deleted but kept, under another name
+                diskio.rename(&saveas, oldfile)
+                if not exists(oldfile)
+                    void copy_file(&saveas, oldfile)
+            }
             diskio.delete(&saveas)
             diskio.rename(tempfile, &saveas)
             if not exists(&saveas) {
@@ -798,7 +869,7 @@ main {
         txt.lowercase()
         txt.cls()
         layout()
-        status("the game could not be started")
+        status("it could not be started")
         wait = 2
         offline()
     }
@@ -978,7 +1049,13 @@ main {
                 items[i] = &game_names + (i as uword) * vapor.NAME
         }
         view = VIEW_GAMES
-        open_list("Games", max(game_count, 1))
+        ubyte count = max(game_count, 1)
+        if vapor.update != vapor.UPDATE_NONE {
+            ; the last of the list: this program's newer self
+            items[count] = "update vapor"
+            count++
+        }
+        open_list("Games", count)
     }
 
     sub open_list(^^ubyte title, ubyte count) {

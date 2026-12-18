@@ -77,6 +77,22 @@ a download that breaks leaves the game on the disk as it was.  Which
 versions the disk got is kept in `vapor.idx`.  The program does nothing
 else while a file comes.
 
+**Updating itself.**  The program says hello as `vapor 0.2` (`version` in
+`src/vlobby.p8`: the number goes up with every release).  A server that
+has a newer Vapor Client for this machine and interface says so in its
+hello, and the list of games then ends with *update vapor*.  That
+downloads the new program as a game's files are downloaded, keeps the one
+that runs as `vapor.old`, and loads and starts the new one, which logs in
+as the same player.  If a new build should not work, `vapor.old` is still
+there to be loaded by hand.  A server may also say that this program is
+too old for it: then the update starts by itself after the login (once: if
+the new one is told the same, it says so and waits).
+
+The server's address is built into the program (`make SERVER=...`), so a
+server hands out Vapor Clients that were built for it
+(`docs/PROTOCOL.md`, "Updating a client program", and the server's
+README for how one is registered).
+
 It stays running whatever the connection does.  Without one it tries
 again by itself, after 2 seconds and then after twice as long each time
 up to a minute, and F1 tries at once; a connection that breaks puts it
@@ -128,4 +144,6 @@ routine takes it apart into the module's variables (good until the next
 | `start_game(program, launcher) -> bool` | Hand the place over and load the game: a ticket into the handoff record, bye, a restart record that names `launcher` (this program), and `program` is loaded.  Returns only when that failed |
 | `back(client) -> bool` | At the lobby client's start: log in with the ticket a game left.  False with `NO_TICKET`: started by hand |
 
-Not there yet: downloads.
+`vapor.update` and `vapor.update_files` are what the server's hello said
+of this program: `UPDATE_THERE` or `UPDATE_NEEDED` when it has a newer
+one, and how many files that is.
