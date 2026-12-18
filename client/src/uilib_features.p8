@@ -16,6 +16,9 @@ uilib_features {
     const bool USE_LINE_ENDS = false
     const bool USE_CHARSET = false
     const bool CHARSET_OSCII = false
+    const ubyte EDIT_TAB_WIDTH = 4
+    const bool USE_EDIT_SELECT = false
+    const bool USE_MOUSE = false
     const bool USE_IDLE = false
     ; No menus, dialogs or message boxes here (they would stop the network
     ; while they are up), so nothing of the screen is ever kept: uilib's 4 KB

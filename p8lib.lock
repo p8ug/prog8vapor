@@ -11,7 +11,7 @@
       "requested": {}
     },
     "uilib": {
-      "commit": "b79b75de9674eb143ee23d040e764d4a2ddbb3e3",
+      "commit": "d101ac6755caa0a1b9b08d6de6cb5b4618b076f3",
       "git": "https://github.com/p8ug/prog8uilib",
       "requested": {}
     }
