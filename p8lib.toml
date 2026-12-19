@@ -9,6 +9,7 @@ replaceable = ["vapor_platform", "vapor_interface"]
 [targets]
 c64    = ["src/c64"]
 cx16   = ["src/cx16"]
+mega65 = ["src/mega65"]
 
 [dependencies]
 socket = "p8ug/prog8socket"

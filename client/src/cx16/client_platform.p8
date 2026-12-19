@@ -53,6 +53,13 @@ client_platform {
         }
     }
 
+    sub forget() {
+        ; -- at the end: the program out of BASIC's memory (the link of
+        ;    its one line), so that a second RUN finds nothing
+        @($0801) = 0
+        @($0802) = 0
+    }
+
     ; vapor.conf, as it is opened to read and to write: the card's files
     ; have no types
     str conf_read = "vapor.conf"

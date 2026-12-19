@@ -16,8 +16,8 @@ for any one of them.)
 
 ```
 p8lib install                    # in the repository's root: the libraries
-make SERVER=vapor.example.org    # build/vaporc64.prg, build/vaporcx16.prg
-make disk                        # build/vapor.d64, and build/x16/VAPOR
+make SERVER=vapor.example.org    # build/vaporc64.prg, build/vaporcx16.prg, build/vaporm65.prg
+make disk                        # build/vapor.d64, build/x16/VAPOR, build/vapor65.d81
 ```
 
 `SERVER` and `PORT` (8665) are the server the program connects to when
@@ -33,6 +33,14 @@ directory (built in the
 One with both cards uses the Calypso unless `NET.CFG` in the root
 directory names `NETZI.BIN`; that file is the machine owner's choice for
 every program.
+
+The MEGA65 program uses the machine's own Ethernet, with mega-ip as the
+TCP/IP stack: the socket library's `ETHML.BIN` has to be in the SD card's
+root directory, in capitals (built in the socket library, `docs/mega65.md`).
+The program itself is on a D81 image, which has no directories: the
+games it downloads are side by side with it.  The address comes from
+DHCP.  It is 80 columns wide, and its clock is the picture's frames: on
+a PAL machine its waits are a fifth longer than the seconds it names.
 
 ## What it does
 
@@ -110,7 +118,7 @@ Games that an older Vapor Client downloaded to the root are not moved:
 their pages offer *download* again, and the files in the root can be
 deleted.
 
-**Updating itself.**  The program says hello as `vapor 0.6` (`version` in
+**Updating itself.**  The program says hello as `vapor 0.7` (`version` in
 `src/vlobby.p8`: the number goes up with every release).  A server that
 has a newer Vapor Client for this machine and interface says so in its
 hello, and the list of games then ends with *update vapor*.  That

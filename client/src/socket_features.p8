@@ -10,4 +10,11 @@ socket_features {
     const bool TRACK_SOCKETS = true
     const bool BIG_READS = false
     const bool UDP = false
+    ; the MEGA65: an address from DHCP, the server by its name, no listening
+    const long MEGAIP_ADDRESS = 0
+    const long MEGAIP_GATEWAY = 0
+    const long MEGAIP_NETMASK = $ffffff00
+    const bool MEGAIP_DNS = true
+    const long MEGAIP_DNS_SERVER = 0
+    const bool MEGAIP_LISTEN = false
 }

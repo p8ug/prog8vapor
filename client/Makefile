@@ -2,9 +2,9 @@
 # The Vapor Client: the program a player loads as "vapor".
 #
 #   p8lib install     in the repository's root: the libraries (once)
-#   make              build/vaporc64.prg, build/vaporcx16.prg
-#   make disk         build/vapor.d64, build/x16/VAPOR
-#   make check        the two programs checked (p8c only: uilib needs it)
+#   make              build/vaporc64.prg, build/vaporcx16.prg, build/vaporm65.prg
+#   make disk         build/vapor.d64, build/x16/VAPOR, build/vapor65.d81
+#   make check        the programs checked (p8c only: uilib needs it)
 #   make map          where the memory of each build goes
 #
 # SERVER and PORT: the server it connects to.  make SERVER=vapor.example.org
@@ -13,19 +13,29 @@
 # library's Calypso driver, which loads the Calypso's NET.BIN or, for the
 # ZiModem serial card, NETZI.BIN (see the README).
 #
+# The MEGA65 program uses the machine's Ethernet with mega-ip: the socket
+# library's ETHML.BIN has to be on the SD card (see the README).
+#
 
 PCC      = p8c
 PCCARGS  = -asmlist
 SERVER  ?= $(shell ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || hostname -I 2>/dev/null | cut -d' ' -f1)
 PORT    ?= 8665
 CONFIG   = build/gen/client_config.p8
+# the MEGA65 without DHCP: its address, gateway and DNS server as
+# hexadecimal longs (192.168.1.65 is c0a80141); 0: from DHCP
+M65_ADDRESS ?= 0
+M65_GATEWAY ?= 0
+M65_DNS     ?= 0
+M65CONFIG = build/gen65/socket_features.p8
 SRCS     = $(wildcard src/*.p8 src/*/*.p8 ../src/*.p8 ../src/*/*.p8) ../p8lib.lock $(CONFIG)
 
 # the API's own directories and the libraries', from the manifest above
 DIRSC64    = build/gen:src:src/c64:$(shell p8lib srcdirs -target c64 -own)
 DIRSCX16   = build/gen:src:src/cx16:$(shell p8lib srcdirs -target cx16 -own)
+DIRSM65    = build/gen65:build/gen:src:src/mega65:$(shell p8lib srcdirs -target mega65 -own)
 
-all: build/vaporc64.prg build/vaporcx16.prg
+all: build/vaporc64.prg build/vaporcx16.prg build/vaporm65.prg
 
 build/gen:
 	mkdir -p build/gen
@@ -36,6 +46,12 @@ $(CONFIG): FORCE | build/gen
 		"$(SERVER)" "$(PORT)" "$(SERVER)" "$(PORT)" > $@.tmp
 	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; echo "server: $(SERVER):$(PORT)"; fi
 
+# the socket library's switches with the MEGA65's address in them
+$(M65CONFIG): src/socket_features.p8 FORCE
+	@mkdir -p build/gen65
+	@sed -e 's/MEGAIP_ADDRESS = 0/MEGAIP_ADDRESS = $$$(M65_ADDRESS)/' -e 's/MEGAIP_GATEWAY = 0/MEGAIP_GATEWAY = $$$(M65_GATEWAY)/' -e 's/MEGAIP_DNS_SERVER = 0/MEGAIP_DNS_SERVER = $$$(M65_DNS)/' $< > $@.tmp
+	@if cmp -s $@.tmp $@; then true; else cp $@.tmp $@; echo "the MEGA65's address: $(M65_ADDRESS)"; fi
+
 FORCE:
 
 build/vaporc64.prg: $(SRCS)
@@ -44,24 +60,31 @@ build/vaporc64.prg: $(SRCS)
 build/vaporcx16.prg: $(SRCS)
 	$(PCC) $(PCCARGS) -target cx16 -srcdirs "$(DIRSCX16)" -o $@ src/vlobby.p8
 
+build/vaporm65.prg: $(SRCS) $(M65CONFIG)
+	$(PCC) $(PCCARGS) -target mega65 -srcdirs "$(DIRSM65)" -o $@ src/vlobby.p8
+
 disk: all
 	rm -f build/vapor.d64
 	c1541 -format "vapor,01" d64 build/vapor.d64 -write build/vaporc64.prg vapor > /dev/null
 	mkdir -p build/x16
 	cp build/vaporcx16.prg build/x16/VAPOR
+	rm -f build/vapor65.d81
+	c1541 -format "vapor,01" d81 build/vapor65.d81 -write build/vaporm65.prg vapor > /dev/null
 
-check: $(CONFIG)
+check: $(CONFIG) $(M65CONFIG)
 	$(PCC) -check -target c64 -srcdirs "$(DIRSC64)" src/vlobby.p8
 	$(PCC) -check -target cx16 -srcdirs "$(DIRSCX16)" src/vlobby.p8
+	$(PCC) -check -target mega65 -srcdirs "$(DIRSM65)" src/vlobby.p8
 
 # Where the memory goes: p8c's map of each build, and a summary of it.
 # Worth a look whenever something was added: the X16's main memory ends at
 # $9f00, and nothing should come as a surprise there.
-map: $(CONFIG)
+map: $(CONFIG) $(M65CONFIG)
 	mkdir -p build/map
 	$(PCC) -target c64 -map -srcdirs "$(DIRSC64)" -o build/map/vaporc64.prg src/vlobby.p8 > /dev/null
 	$(PCC) -target cx16 -map -srcdirs "$(DIRSCX16)" -o build/map/vaporcx16.prg src/vlobby.p8 > /dev/null
-	python3 tools/memmap.py build/map/vaporc64.p8map build/map/vaporcx16.p8map
+	$(PCC) -target mega65 -map -srcdirs "$(DIRSM65)" -o build/map/vaporm65.prg src/vlobby.p8 > /dev/null
+	python3 tools/memmap.py build/map/vaporc64.p8map build/map/vaporcx16.p8map build/map/vaporm65.p8map
 
 clean:
 	rm -rf build

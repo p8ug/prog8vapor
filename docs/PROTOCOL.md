@@ -135,7 +135,7 @@ First, once.
 |---|---|
 | version (1) | 1 |
 | character set (1) | see [Text](#text) |
-| machine (1) | 0 other, 1 C64, 2 C128, 3 Commander X16; more as clients appear |
+| machine (1) | 0 other, 1 C64, 2 C128, 3 Commander X16, 4 MEGA65; more as clients appear |
 | link class (1) | see [Link classes](#link-classes); 0 unknown |
 | largest record (2) | the most payload bytes the client takes: 255, or more for extended records |
 | flags (1) | 1: send me chat (`M`) |
@@ -240,7 +240,7 @@ What a client's link moves towards the client, at least:
 | 2 | 800 | 9600 baud |
 | 3 | 3000 | 38400 baud |
 | 4 | 8000 | ZiModem at 230400 baud; a C64 Ultimate at 1 MHz |
-| 5 | 100000 | a C64 Ultimate at 64 MHz |
+| 5 | 100000 | a C64 Ultimate at 64 MHz; a MEGA65's Ethernet |
 
 The client says its class in the hello (its driver knows the speed); 0 is
 taken as 1.  A game's entry says the class it needs.  A client below it
@@ -274,6 +274,7 @@ of one kind (another address, a clone with quirks of its own), `SWFT0` to
 | `UCI64` | the Ultimate Command Interface: C64 Ultimate, Ultimate 64, 1541 Ultimate |
 | `CALY1` | the Calypso's network calls (`NET.BIN`) on a Commander X16: the Calypso, or with `NETZI.BIN` the ZiModem serial card |
 | `ZIMD1` | a build on the ZiModem driver itself, for the serial card of a Commander X16 at IO4 (`$9F80`); not needed where `NETZI.BIN` is |
+| `M65E1` | the MEGA65's Ethernet with mega-ip (the socket library's `ETHML.BIN`) |
 
 More as drivers appear (`WIC64`, `SWFT0` ...).  An id the server does not
 know is not an error: there is just no game with a build for it yet.

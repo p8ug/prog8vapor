@@ -51,7 +51,7 @@ main {
     ; its name and version, as it says hello: the server compares them with
     ; the Vapor Client it has to download ("version" in its games.json), so
     ; the number goes up with every release
-    str version = "vapor 0.6"
+    str version = "vapor 0.7"
     str program = "vapor"           ; the file it is on the disk
     str oldfile = "vapor.old"       ; and the one it was before an update
     ; Where the games are.  A drive with directories: each game in one of
@@ -209,8 +209,7 @@ main {
         ; among them, as this run left them, and go wrong: so the program
         ; takes itself out of BASIC's memory (the link of its one line), and
         ; RUN finds nothing.  It is loaded again.
-        @($0801) = 0
-        @($0802) = 0
+        client_platform.forget()
         if sys.target == 64 {
             while @($91) == $7f {
             }
@@ -387,7 +386,7 @@ main {
         uilib.list_draw(&&list, &&style, focus == FOCUS_LIST)
         bar()
         waiting = wait != 0
-        since = cbm.RDTIM16()
+        since = vapor_platform.ticks()
         if waiting {
             waited = wait
             begin("again in ")
@@ -611,7 +610,7 @@ main {
             if key == 0 {
                 if online
                     network()
-                else if waiting and cbm.RDTIM16() - since >= (waited as uword) * 60
+                else if waiting and vapor_platform.ticks() - since >= (waited as uword) * 60
                     connect()
                 continue
             }
@@ -644,12 +643,12 @@ main {
                         focus_draw(true)
                     else if focus == FOCUS_LIST and (view == VIEW_GAME or view == VIEW_ROOMS)
                         back()
-                    else if leaving and cbm.RDTIM16() - asked < 240
+                    else if leaving and vapor_platform.ticks() - asked < 240
                         running = false
                     else {
                         ; twice: it does not end by one key
                         leaving = true
-                        asked = cbm.RDTIM16()
+                        asked = vapor_platform.ticks()
                         say("stop again to leave vapor")
                     }
                 }
@@ -711,7 +710,7 @@ main {
             joy_last = 0
             return 0
         }
-        uword clock = cbm.RDTIM16()
+        uword clock = vapor_platform.ticks()
         if now == joy_last {
             if now & 16 != 0 or clock - joy_since < joy_wait
                 return 0
@@ -1032,13 +1031,13 @@ main {
         bool head = false
         bool writing = false
         bool good = true
-        uword heard = cbm.RDTIM16()
+        uword heard = vapor_platform.ticks()
         diskio.drivenumber = restart_platform.device()
         vapor_lobby.file(name, part)
         repeat {
             ubyte kind = vapor.poll()
             if kind == 0 {
-                if cbm.RDTIM16() - heard > 60 * 40 {
+                if vapor_platform.ticks() - heard > 60 * 40 {
                     ; nothing for 40 seconds: the connection is no good
                     status("the server went silent")
                     good = false
@@ -1046,7 +1045,7 @@ main {
                 }
                 continue
             }
-            heard = cbm.RDTIM16()
+            heard = vapor_platform.ticks()
             when kind {
                 vapor_lobby.T_FILE -> {
                     if vapor_lobby.file_head() {

@@ -1,7 +1,7 @@
 {
   "libraries": {
     "restart": {
-      "commit": "9c0c31cf36347146ed9c06a33f7437e39506eef5",
+      "commit": "941f744b5f1d0552fe003a0072e5c2427d58f6ce",
       "git": "https://github.com/p8ug/prog8restart",
       "requested": {}
     },
