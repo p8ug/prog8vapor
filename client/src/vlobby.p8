@@ -51,7 +51,7 @@ main {
     ; its name and version, as it says hello: the server compares them with
     ; the Vapor Client it has to download ("version" in its games.json), so
     ; the number goes up with every release
-    str version = "vapor 0.5"
+    str version = "vapor 0.6"
     str program = "vapor"           ; the file it is on the disk
     str oldfile = "vapor.old"       ; and the one it was before an update
     ; Where the games are.  A drive with directories: each game in one of
@@ -62,6 +62,7 @@ main {
     ; for as long as it needs a file there: see enter().
     str home = "//:vapor"           ; this program from any directory; a 1541 reads it as "vapor"
     str cd_root = "cd//"
+    str cd_root2 = "cd:/"           ; x16emu's host file system does not take cd// inside a directory
     str cd_lib = "cd:vpr"
     bool dirs                       ; the drive has directories
 
@@ -198,6 +199,7 @@ main {
         client_agent.stop()
         vapor.bye()
         socket.close_all()
+        leave()                 ; the drive is left in the root, for the next LOAD"VAPOR"
         screen_off()
         txt.cls()
         ; With stop still down BASIC would say BREAK in the line it was started
@@ -863,7 +865,7 @@ main {
         ; -- at the start: to the root (a game that ended leaves the drive
         ;    in its directory), and does the drive have directories?
         diskio.drivenumber = restart_platform.device()
-        diskio.send_command(cd_root)
+        root()
         diskio.send_command("md:vpr")
         diskio.send_command(cd_lib)
         dirs = diskio.status_code() == 0
@@ -898,7 +900,14 @@ main {
     sub leave() {
         ; -- back to the root
         if dirs
-            diskio.send_command(cd_root)
+            root()
+    }
+
+    sub root() {
+        ; -- both ways of saying it: a drive that does not know one of
+        ;    them answers with an error and stays where it is
+        diskio.send_command(cd_root)
+        diskio.send_command(cd_root2)
     }
 
     ; ------------------------------------------------------------------
