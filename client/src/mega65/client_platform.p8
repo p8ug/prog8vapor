@@ -41,6 +41,12 @@ client_platform {
         }
     }
 
+    sub unstop() {
+        ; -- at the end: until the STOP key is let go
+        while cbm.STOP2() {
+        }
+    }
+
     sub forget() {
         ; -- at the end: the program out of BASIC's memory (the link of
         ;    its one line), so that a second RUN finds nothing

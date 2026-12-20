@@ -45,6 +45,16 @@ client_platform {
         }
     }
 
+    sub unstop() {
+        ; -- at the end: until the STOP key is let go.  The key is asked
+        ;    for in the KERNAL's own cell: Prog8 turns the STOP vector off
+        ;    while a program runs, so STOP2 never sees it.
+        while @($91) == $7f {
+        }
+        sys.wait(6)
+        cbm.kbdbuf_clear()
+    }
+
     sub forget() {
         ; -- at the end: the program out of BASIC's memory (the link of
         ;    its one line), so that a second RUN finds nothing

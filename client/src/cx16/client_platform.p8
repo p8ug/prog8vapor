@@ -53,6 +53,20 @@ client_platform {
         }
     }
 
+    asmsub unstop() {
+        ; -- at the end: the KERNAL's STOP flag stays set from the key
+        ;    going down until another key comes, so waiting for it would
+        ;    never end.  Another key is put into the keyboard's queue,
+        ;    which clears the flag, and the queue is emptied.
+        %asm {{
+            lda  #$20
+            jsr  $fec3              ; kbdbuf_put
+-           jsr  $ffe4              ; GETIN
+            bne  -
+            rts
+        }}
+    }
+
     sub forget() {
         ; -- at the end: the program out of BASIC's memory (the link of
         ;    its one line), so that a second RUN finds nothing

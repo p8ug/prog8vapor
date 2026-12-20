@@ -17,6 +17,7 @@
 ;   tab     the next of list, log and line
 ;   left    a step back in the menus (stop too)
 ;   f5, f7  in a room: start the game, leave the room
+;   f7      outside a room, twice: leave vapor, as stop does
 ;   stop    on the list or the log, twice: leave vapor
 ;   f1      connect now (it tries by itself, after 2 seconds and then
 ;           after twice as long each time, up to a minute)
@@ -51,7 +52,7 @@ main {
     ; its name and version, as it says hello: the server compares them with
     ; the Vapor Client it has to download ("version" in its games.json), so
     ; the number goes up with every release
-    str version = "vapor 0.8"
+    str version = "vapor 0.9"
     str program = "vapor"           ; the file it is on the disk
     str oldfile = "vapor.old"       ; and the one it was before an update
     ; Where the games are.  A drive with directories: each game in one of
@@ -203,23 +204,13 @@ main {
         leave()                 ; the drive is left in the root, for the next LOAD"VAPOR"
         screen_off()
         txt.cls()
-        ; With stop still down BASIC would say BREAK in the line it was started
-        ; from.  On the C64 the key is asked for in the KERNAL's own cell: Prog8
-        ; turns the STOP vector off while a program runs, so STOP2 never sees it.
         ; A second RUN would find the variables of the blocks, the libraries'
         ; among them, as this run left them, and go wrong: so the program
         ; takes itself out of BASIC's memory (the link of its one line), and
         ; RUN finds nothing.  It is loaded again.
         client_platform.forget()
-        if sys.target == 64 {
-            while @($91) == $7f {
-            }
-            sys.wait(6)
-            cbm.kbdbuf_clear()
-        } else {
-            while cbm.STOP2() {
-            }
-        }
+        ; with stop still down BASIC would say BREAK in the line it was started from
+        client_platform.unstop()
     }
 
     sub layout() {
@@ -257,7 +248,7 @@ main {
         line_field.width = w - 3
         line_field.color = C_TYPED
         hint(h - 2, "_return_ choose  _left_ back  _tab_ next")
-        hint(h - 1, "_f1_ connect  _stop_ twice: leave vapor")
+        hint(h - 1, "_f1_ connect  _f7_ or _stop_ twice: leave")
         void uilib.list_open(&&list, &&frame, false)
         void uilib.textview_open(&&log_view, &&frame, true, false)
         log_tint()
@@ -644,14 +635,8 @@ main {
                         focus_draw(true)
                     else if focus == FOCUS_LIST and (view == VIEW_GAME or view == VIEW_ROOMS)
                         back()
-                    else if leaving and vapor_platform.ticks() - asked < 240
-                        running = false
-                    else {
-                        ; twice: it does not end by one key
-                        leaving = true
-                        asked = vapor_platform.ticks()
-                        say("stop again to leave vapor")
-                    }
+                    else
+                        ask_leave()
                 }
                 uilib.STEP_UNUSED -> {
                     when key {
@@ -679,10 +664,23 @@ main {
                         uilib.KEY_F7 -> {
                             if in_room
                                 vapor.leave()
+                            else
+                                ask_leave()
                         }
                     }
                 }
             }
+        }
+    }
+
+    sub ask_leave() {
+        ; -- stop, or f7 outside a room: twice, it does not end by one key
+        if leaving and vapor_platform.ticks() - asked < 240
+            running = false
+        else {
+            leaving = true
+            asked = vapor_platform.ticks()
+            say("again to leave vapor")
         }
     }
 

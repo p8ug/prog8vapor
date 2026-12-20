@@ -118,7 +118,7 @@ Games that an older Vapor Client downloaded to the root are not moved:
 their pages offer *download* again, and the files in the root can be
 deleted.
 
-**Updating itself.**  The program says hello as `vapor 0.8` (`version` in
+**Updating itself.**  The program says hello as `vapor 0.9` (`version` in
 `src/vlobby.p8`: the number goes up with every release).  A server that
 has a newer Vapor Client for this machine and interface says so in its
 hello, and the list of games then ends with *update vapor*.  That
@@ -157,7 +157,7 @@ again by itself, after 2 seconds and then after twice as long each time
 up to a minute, and F1 tries at once; a connection that breaks puts it
 back there (but not when the same player logged in somewhere else: then
 only F1 connects).  A game whose file is not on the disk is said so, not
-loaded.  It ends only when STOP is pressed twice, on the list or the log.
+loaded.  It ends only when STOP, or F7 outside a room, is pressed twice, on the list or the log.
 
 The program owns the loop: `uilib.pollkey()` gives a key or nothing, and
 between keys it takes up to four records from `vapor.poll()`.
