@@ -51,7 +51,7 @@ main {
     ; its name and version, as it says hello: the server compares them with
     ; the Vapor Client it has to download ("version" in its games.json), so
     ; the number goes up with every release
-    str version = "vapor 0.7"
+    str version = "vapor 0.8"
     str program = "vapor"           ; the file it is on the disk
     str oldfile = "vapor.old"       ; and the one it was before an update
     ; Where the games are.  A drive with directories: each game in one of
@@ -60,7 +60,8 @@ main {
     ; A drive without (a 1541): all of it side by side, as before 0.5.
     ; The program works in the root, and changes into a directory only
     ; for as long as it needs a file there: see enter().
-    str home = "//:vapor"           ; this program from any directory; a 1541 reads it as "vapor"
+    str home = "//:vapor"           ; this program from any directory; "vapor" on a drive without them
+    uword home_at = &home
     str cd_root = "cd//"
     str cd_root2 = "cd:/"           ; x16emu's host file system does not take cd// inside a directory
     str cd_lib = "cd:vpr"
@@ -868,6 +869,8 @@ main {
         diskio.send_command("md:vpr")
         diskio.send_command(cd_lib)
         dirs = diskio.status_code() == 0
+        if not dirs
+            home_at = &home + 3     ; the plain name: a 1581's "/" is a partition's (the MEGA65's D81)
         leave()
     }
 
@@ -1014,7 +1017,7 @@ main {
         mark[3] = $44
         client_agent.stop()
         screen_off()
-        void vapor_lobby.start_offline(program, home)
+        void vapor_lobby.start_offline(program, home_at)
         mark[0] = 0
         failed_start()
     }
@@ -1195,7 +1198,7 @@ main {
         say2("loading ", name)
         client_agent.stop()
         screen_off()
-        void vapor_lobby.start_offline(name, home)
+        void vapor_lobby.start_offline(name, home_at)
         failed_start()
     }
 
@@ -1222,7 +1225,7 @@ main {
         say2("loading ", &vapor.room_game)
         client_agent.stop()
         screen_off()
-        void vapor_lobby.start_game(&vapor.room_game, home)
+        void vapor_lobby.start_game(&vapor.room_game, home_at)
         ; still here: that failed, and the connection is closed
         leave()
         screen_on()

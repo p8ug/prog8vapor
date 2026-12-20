@@ -118,7 +118,7 @@ Games that an older Vapor Client downloaded to the root are not moved:
 their pages offer *download* again, and the files in the root can be
 deleted.
 
-**Updating itself.**  The program says hello as `vapor 0.7` (`version` in
+**Updating itself.**  The program says hello as `vapor 0.8` (`version` in
 `src/vlobby.p8`: the number goes up with every release).  A server that
 has a newer Vapor Client for this machine and interface says so in its
 hello, and the list of games then ends with *update vapor*.  That
